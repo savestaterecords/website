@@ -1,0 +1,78 @@
+// Inline SVG glyphs, drawn on a 16-unit grid, filled with currentColor.
+
+type P = { className?: string }
+
+export const PlayIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M4 2.5v11l9.5-5.5z" fill="currentColor" />
+  </svg>
+)
+
+export const PauseIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" fill="currentColor" />
+  </svg>
+)
+
+export const PrevIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 8l7-5v10zM1 8l7-5v10z" fill="currentColor" />
+  </svg>
+)
+
+export const NextIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 8L1 3v10zM15 8L8 3v10z" fill="currentColor" />
+  </svg>
+)
+
+export const SpeakerIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M2 6h3l4-3.5v11L5 10H2z" fill="currentColor" />
+    <path d="M11 5.5a3.5 3.5 0 010 5" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+  </svg>
+)
+
+export const SpeakerLoudIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M1 6h2.5l3.5-3.5v11L3.5 10H1z" fill="currentColor" />
+    <path
+      d="M9.5 5.5a3.5 3.5 0 010 5M11.5 3.5a6.3 6.3 0 010 9"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      fill="none"
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+export const LinkIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      fill="none"
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
+export const CheckIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
+export const DownloadIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M8 2v8M4.5 7L8 10.5 11.5 7M3 13.5h10"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)

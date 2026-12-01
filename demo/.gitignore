@@ -1,0 +1,16 @@
+# private spec / references
+ref/
+
+# local test library and local test environment (contains a secret)
+temp/
+.dev/
+
+publisher/target/
+web/node_modules/
+web/dist/
+web/*.local
+.DS_Store
+.idea
+*.log
+_to_delete/
+.wrangler/

@@ -1,0 +1,5 @@
+#!/usr/bin/env zsh
+# Runs the publisher against the local test environment (demo/.dev).
+#   scripts/demos-dev [publish|prune|sync|url] [-y] [-n]
+here=${0:A:h}
+DEMOS_HOME=${here:h}/.dev exec cargo run -q --manifest-path "${here:h}/publisher/Cargo.toml" -- "$@"

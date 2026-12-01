@@ -1,0 +1,4 @@
+# Cloudflare Pages project for demo.savestate.fm (static site, no Functions).
+name = "savestate-demo"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
