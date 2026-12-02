@@ -212,6 +212,29 @@ fn upload_object(
     Ok((ObjRef { id, mime: mime.to_string(), size: bytes.len() as u64, sha256 }, uploaded))
 }
 
+/// Removes the given track paths from the site (works in any mode, outbox included).
+/// Same order as publishing: new manifest first, then unreferenced objects.
+pub fn remove_tracks(secret: &Secret, remote: &dyn Remote, paths: &[String]) -> Result<Outcome> {
+    let old = fetch_manifest(secret, remote)?;
+    let mut st = old.to_state();
+    for p in paths {
+        if st.tracks.remove(p).is_none() {
+            bail!("not on the site: {p} (see `demos ls`)");
+        }
+    }
+    st.albums.retain(|k, _| st.tracks.values().any(|(tk, _)| tk == k));
+    let manifest = st.to_manifest();
+    let json = serde_json::to_vec(&manifest)?;
+    remote.put(&secret.manifest_key(), &crypto::encrypt(secret, INFO_MANIFEST, &json)?, CACHE_MANIFEST)?;
+    let new_ids = manifest.object_ids();
+    let mut deleted_objects = 0;
+    for id in old.object_ids().difference(&new_ids) {
+        remote.delete(&crypto::object_key(id))?;
+        deleted_objects += 1;
+    }
+    Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects, tracks: manifest.track_count() })
+}
+
 pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
     let Prepared { mode, outbox, local, wav_hashes, art_hashes, remote, plan } = prep;
     let mode = *mode;
@@ -616,6 +639,22 @@ mod tests {
         let a3 = m.artists[0].albums.iter().find(|a| a.title == "Album 03").unwrap();
         assert!(a1.art.is_some() && a3.art.is_none());
         assert_eq!(m.track_count(), 2);
+    }
+
+    #[test]
+    fn rm_removes_only_named_tracks() {
+        let e = Env::new();
+        e.write("lllll/loops/20 [open].wav", b"a");
+        e.write("lllll/loops/95_2 [open].wav", b"b");
+        e.write("lllll/loops/cover.jpg", b"art");
+        e.write("lllll/other/01-x.wav", b"c");
+        e.run(Mode::Publish);
+        let out = remove_tracks(&e.secret, &e.remote, &["lllll/loops/20 [open].wav".into()]).unwrap();
+        assert_eq!(out.deleted_objects, 1);
+        assert_eq!(e.paths(), vec!["lllll/loops/95_2 [open].wav", "lllll/other/01-x.wav"]);
+        assert!(e.manifest().artists[0].albums.iter().any(|a| a.title == "loops" && a.art.is_some()), "album and cover stay");
+        assert!(remove_tracks(&e.secret, &e.remote, &["nope.wav".into()]).is_err());
+        e.assert_consistent();
     }
 
     #[test]

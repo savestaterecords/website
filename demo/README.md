@@ -64,6 +64,7 @@ With `outbox = true` in config.toml, `library_root` is a drop folder that holds 
 - Albums without `.album.toml` or a cover keep the site's metadata and art.
 - Only `demos publish` runs; `prune` and `sync` refuse, since they would delete everything not in the folder.
 - `demos ls` prints the site's track paths, to see what's there and how it's named.
+- `demos rm '<path>' …` removes specific tracks from the site (paths as `demos ls` prints them); works in outbox mode too. Remove the files from the outbox as well, or the next publish adds them back.
 
 The studio machine (Windows 10, WSL) uses this with `library_root = "/mnt/k/Demos_Export"`.
 

@@ -46,6 +46,14 @@ enum Command {
     Url,
     /// List what's live on the site (paths as the publisher sees them)
     Ls,
+    /// Remove tracks from the site by path (as `demos ls` prints them)
+    Rm {
+        #[arg(required = true)]
+        paths: Vec<String>,
+        /// Skip the confirmation prompt
+        #[arg(short, long)]
+        yes: bool,
+    },
 }
 
 fn main() {
@@ -64,6 +72,28 @@ fn run() -> Result<()> {
             if let Ok(cfg) = config::Config::load(&home) {
                 println!("{}", cfg.share_url(&secret));
             }
+            return Ok(());
+        }
+        Command::Rm { paths, yes } => {
+            let cfg = config::Config::load(&home)?;
+            let secret = config::load_secret(&home)?;
+            for p in &paths {
+                eprintln!("  - {p}");
+            }
+            if !yes {
+                if !std::io::stdin().is_terminal() {
+                    bail!("pass --yes to remove non-interactively");
+                }
+                eprint!("Remove {} track(s) from the web library? [y/N] ", paths.len());
+                std::io::stderr().flush()?;
+                let mut line = String::new();
+                std::io::stdin().read_line(&mut line)?;
+                if !matches!(line.trim(), "y" | "Y" | "yes") {
+                    bail!("aborted");
+                }
+            }
+            let out = sync::remove_tracks(&secret, cfg.remote()?.as_ref(), &paths)?;
+            eprintln!("done: {} tracks live, {} objects removed", out.tracks, out.deleted_objects);
             return Ok(());
         }
         Command::Ls => {
