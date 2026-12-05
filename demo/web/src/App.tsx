@@ -3,6 +3,8 @@ import { Library, NoLibraryError } from './lib/library'
 import { toQueue, type Manifest, type QueueItem, type Track } from './lib/types'
 import { buildId3, downloadName } from './lib/id3'
 import { demoName, parseTitle } from './lib/title'
+import { albumKey } from './lib/status'
+import StatusBar from './components/StatusBar'
 import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
 import AlbumGrid from './components/AlbumGrid'
@@ -29,6 +31,7 @@ export default function App() {
   const [downloading, setDownloading] = useState<Set<string>>(new Set())
   const [ids, setIds] = useState<Map<string, string>>(new Map())
   const [focusIndex, setFocusIndex] = useState<number | null>(null)
+  const [openKey, setOpenKey] = useState<string | null>(null)
 
   useEffect(() => {
     const onNav = () => setKey(readKey())
@@ -172,6 +175,7 @@ export default function App() {
             variant={variant}
             vocalsOn={vocalsOn}
             onToggleVocals={toggleVocals}
+            onOpenChange={setOpenKey}
           />
         )}
         {status.kind !== 'ready' || queue.length === 0 ? (
@@ -186,6 +190,9 @@ export default function App() {
           </div>
         ) : null}
       </main>
+      {status.kind === 'ready' && queue.length > 0 && (
+        <StatusBar queue={queue} selected={openKey ? queue.filter((it) => albumKey(it) === openKey) : null} />
+      )}
     </div>
   )
 }

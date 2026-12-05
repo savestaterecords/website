@@ -85,6 +85,20 @@ button:disabled {
   position: relative;
 }
 
+/* ---------- status bar (iTunes bottom bar) ---------- */
+.statusbar {
+  flex: none;
+  padding: 4px 12px calc(4px + env(safe-area-inset-bottom));
+  border-top: 1px solid hsl(0 0% 100% / 0.08);
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- toolbar ---------- */
 
 .toolbar {

@@ -6,6 +6,7 @@ import { tintFromImage } from '../lib/tint'
 import { parseTitle, tagColors } from '../lib/title'
 import { Name } from './Name'
 import { withSlots } from '../lib/slots'
+import { albumKey } from '../lib/status'
 import { CheckIcon, DownloadIcon, LinkIcon, PlayIcon, SpeakerIcon } from './icons'
 
 interface Props {
@@ -23,6 +24,8 @@ interface Props {
   variant: (t: Track) => Track
   vocalsOn: Set<string>
   onToggleVocals: (path: string) => void
+  /** reports the open album (its key) for the status bar */
+  onOpenChange: (key: string | null) => void
 }
 
 interface Group {
@@ -39,7 +42,7 @@ function groupByAlbum(queue: QueueItem[]): Group[] {
     if (last && last.album === item.album) last.items.push(item)
     else
       groups.push({
-        key: `${item.artist.dir ?? ''}/${item.album.dir ?? ''}`,
+        key: albumKey(item),
         album: item.album,
         artist: item.artist,
         items: [item],
@@ -62,12 +65,14 @@ export default function AlbumGrid({
   variant,
   vocalsOn,
   onToggleVocals,
+  onOpenChange,
 }: Props) {
   const groups = groupByAlbum(queue)
   const [openKey, setOpenKey] = useState<string | null>(() =>
     focusIndex === null ? null : (groups.find((g) => g.items.some((it) => it.index === focusIndex))?.key ?? null),
   )
   const [copied, setCopied] = useState<string | null>(null)
+  useEffect(() => onOpenChange(openKey), [openKey, onOpenChange])
 
   async function shareLink(item: QueueItem) {
     const url = trackUrl(item)
