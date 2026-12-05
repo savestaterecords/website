@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Library, NoLibraryError } from './lib/library'
 import { toQueue, type Manifest, type QueueItem, type Track } from './lib/types'
 import { buildId3, downloadName } from './lib/id3'
-import { parseTitle } from './lib/title'
+import { demoName, parseTitle } from './lib/title'
 import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
 import AlbumGrid from './components/AlbumGrid'
@@ -132,7 +132,7 @@ export default function App() {
       const tag = buildId3({
         title,
         artist: item.artist.name,
-        album: item.album.title,
+        album: demoName(item.album.title).name,
         track: item.track.number,
         year: item.album.year,
         cover: cover && item.album.art ? { mime: item.album.art.mime, data: cover.bytes } : null,

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Library } from './lib/library'
 import { playWindow, type QueueItem, type Track } from './lib/types'
-import { parseTitle } from './lib/title'
+import { demoName, parseTitle } from './lib/title'
 
 const VOLUME_KEY = 'demos.volume'
 
@@ -294,7 +294,7 @@ export function usePlayer(
       ? new MediaMetadata({
           title: parseTitle(current.track.title).title,
           artist: current.artist.name,
-          album: current.album.title,
+          album: demoName(current.album.title).name,
           artwork: artUrl ? [{ src: artUrl, type: current.album.art!.mime }] : [],
         })
       : null

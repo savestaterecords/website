@@ -439,6 +439,11 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 8px;
 }
 
+/* demo (working) names, marked with a leading underscore */
+.demo {
+  font-style: italic;
+}
+
 .tile-artist {
   color: var(--subtle);
   font-size: 12px;

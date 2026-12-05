@@ -235,11 +235,23 @@ pub fn remove_tracks(secret: &Secret, remote: &dyn Remote, paths: &[String]) -> 
     Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects, tracks: manifest.track_count() })
 }
 
-/// Moves a track on the site to a new path (number, title and album come from the
-/// new path, read the same way as a library file). No audio is re-uploaded.
-pub fn move_track(secret: &Secret, remote: &dyn Remote, from: &str, to: &str) -> Result<Outcome> {
+/// Moves tracks on the site to new paths (number, title and album come from the
+/// new path, read the same way as a library file). No audio is re-uploaded, and
+/// the manifest is written once, after every move has been checked.
+pub fn move_tracks(secret: &Secret, remote: &dyn Remote, moves: &[(String, String)]) -> Result<Outcome> {
     let old = fetch_manifest(secret, remote)?;
     let mut st = old.to_state();
+    for (from, to) in moves {
+        move_one(&mut st, from, to)?;
+    }
+    st.albums.retain(|k, _| st.tracks.values().any(|(tk, _)| tk == k));
+    let manifest = st.to_manifest();
+    let json = serde_json::to_vec(&manifest)?;
+    remote.put(&secret.manifest_key(), &crypto::encrypt(secret, INFO_MANIFEST, &json)?, CACHE_MANIFEST)?;
+    Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects: 0, tracks: manifest.track_count() })
+}
+
+fn move_one(st: &mut State, from: &str, to: &str) -> Result<()> {
     let to = scan::nfc(to);
     if st.tracks.contains_key(&to) {
         bail!("already on the site: {to}");
@@ -259,11 +271,7 @@ pub fn move_track(secret: &Secret, remote: &dyn Remote, from: &str, to: &str) ->
     track.title = title;
     st.albums.entry(key.clone()).or_insert(AlbumInfo { title: None, year: None, release_order: None, art: None, tracklist: vec![] });
     st.tracks.insert(to, (key, track));
-    st.albums.retain(|k, _| st.tracks.values().any(|(tk, _)| tk == k));
-    let manifest = st.to_manifest();
-    let json = serde_json::to_vec(&manifest)?;
-    remote.put(&secret.manifest_key(), &crypto::encrypt(secret, INFO_MANIFEST, &json)?, CACHE_MANIFEST)?;
-    Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects: 0, tracks: manifest.track_count() })
+    Ok(())
 }
 
 pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
@@ -339,10 +347,18 @@ pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
             } else {
                 old_art
             };
-            // An outbox album without its own .album.toml leaves the site's metadata alone.
-            let keep = if *outbox && !album.has_meta { st.albums.get(key).cloned() } else { None };
+            // Outbox: the site's metadata stays, and an .album.toml changes only the
+            // fields it sets (a file with just `title = ...` renames the album).
+            let keep = if *outbox { st.albums.get(key).cloned() } else { None };
+            let m = &album.meta;
             let info = match keep {
-                Some(site) => AlbumInfo { art, ..site },
+                Some(site) => AlbumInfo {
+                    title: m.title.clone().or(site.title),
+                    year: m.year.or(site.year),
+                    release_order: m.release_order.or(site.release_order),
+                    art,
+                    tracklist: m.tracklist.clone().unwrap_or(site.tracklist),
+                },
                 None => AlbumInfo {
                     title: album.meta.title.clone(),
                     year: album.meta.year,
@@ -698,12 +714,12 @@ mod tests {
         e.write("XROSZ/Revenged Ten Times/cover.jpg", b"art");
         e.run(Mode::Publish);
         let ids = e.stored_objects();
-        move_track(&e.secret, &e.remote, "XROSZ/Revenged Ten Times/03-Downfall.wav", "XROSZ/Revenged Ten Times/04-Downfall.wav")
+        move_tracks(&e.secret, &e.remote, &[("XROSZ/Revenged Ten Times/03-Downfall.wav".into(), "XROSZ/Revenged Ten Times/04-Downfall.wav".into())])
             .unwrap();
         assert_eq!(e.stored_objects(), ids, "nothing uploaded or removed");
         let t = &e.manifest().artists[0].albums[0].tracks[1];
         assert_eq!((t.number, t.title.as_str()), (Some(4), "Downfall"));
-        assert!(move_track(&e.secret, &e.remote, "nope.wav", "XROSZ/x/01-a.wav").is_err());
+        assert!(move_tracks(&e.secret, &e.remote, &[("nope.wav".into(), "XROSZ/x/01-a.wav".into())]).is_err());
 
         // outbox folder with only an .album.toml: metadata + tracklist, art and tracks kept
         fs::remove_dir_all(e.lib.path().join("XROSZ")).unwrap();
@@ -718,6 +734,25 @@ mod tests {
         assert_eq!((a.year, a.release_order, a.tracklist.len()), (Some(2027), Some(2), 4));
         assert!(a.art.is_some());
         assert_eq!(a.tracks.len(), 2);
+
+        // a toml that sets only the title keeps year, order and tracklist
+        e.write("XROSZ/Revenged Ten Times/.album.toml", b"title = \"_Revenged Ten Times\"");
+        e.run(Mode::Publish);
+        let a = &e.manifest().artists[0].albums[0];
+        assert_eq!((a.title.as_str(), a.year, a.release_order, a.tracklist.len()), ("_Revenged Ten Times", Some(2027), Some(2), 4));
+
+        // several moves in one go, demo names keep their underscore
+        move_tracks(
+            &e.secret,
+            &e.remote,
+            &[
+                ("XROSZ/Revenged Ten Times/01-Revenged Ten Times.wav".into(), "XROSZ/Revenged Ten Times/01- _Revenged Ten Times.wav".into()),
+                ("XROSZ/Revenged Ten Times/04-Downfall.wav".into(), "XROSZ/Revenged Ten Times/04 _Downfall.wav".into()),
+            ],
+        )
+        .unwrap();
+        let titles: Vec<String> = e.manifest().artists[0].albums[0].tracks.iter().map(|t| t.title.clone()).collect();
+        assert_eq!(titles, vec!["_Revenged Ten Times", "_Downfall"]);
         e.assert_consistent();
     }
 

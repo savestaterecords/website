@@ -4,6 +4,7 @@ import { playWindow, type Album, type Artist, type QueueItem, type Track } from 
 import { formatTime } from '../lib/format'
 import { tintFromImage } from '../lib/tint'
 import { parseTitle, tagColors } from '../lib/title'
+import { Name } from './Name'
 import { withSlots } from '../lib/slots'
 import { CheckIcon, DownloadIcon, LinkIcon, PlayIcon, SpeakerIcon } from './icons'
 
@@ -167,7 +168,7 @@ export default function AlbumGrid({
                 </span>
               )}
             </span>
-            <span className="tile-title">{g.album.title}</span>
+            <Name className="tile-title" raw={g.album.title} />
             <span className="tile-artist">{g.artist.name}</span>
           </button>,
           i === panelAfter && open ? (
@@ -185,7 +186,9 @@ export default function AlbumGrid({
               <div className="panel-main">
                 <header className="panel-head">
                   <div className="panel-titles">
-                    <h2 className="panel-title">{open.album.title}</h2>
+                    <h2 className="panel-title">
+                      <Name raw={open.album.title} />
+                    </h2>
                     <div className="panel-sub">
                       {open.artist.name}
                       {open.album.year ? ` • ${open.album.year}` : ''}
@@ -204,13 +207,13 @@ export default function AlbumGrid({
                       return (
                         <li key={`slot-${item.slot}`} className="ptrack ptrack-slot">
                           <span className="ptrack-num">{item.slot}</span>
-                          {item.name && <span className="ptrack-title">{item.name}</span>}
+                          {item.name && <Name className="ptrack-title" raw={item.name} />}
                         </li>
                       )
                     }
                     const isCurrent = item.index === currentIndex
                     const busy = downloading.has(item.track.path)
-                    const { title, tags } = parseTitle(item.track.title)
+                    const { title, tags, demo } = parseTitle(item.track.title)
                     return (
                       <li
                         key={item.track.path}
@@ -224,7 +227,7 @@ export default function AlbumGrid({
                             (item.track.number ?? '')
                           )}
                         </span>
-                        <span className="ptrack-title">{title}</span>
+                        <span className={`ptrack-title${demo ? ' demo' : ''}`}>{title}</span>
                         <span className="ptrack-tags">
                           {item.track.vocal && (
                             <button

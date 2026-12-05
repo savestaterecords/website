@@ -4,6 +4,7 @@ import { formatTime } from '../lib/format'
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, SpeakerIcon, SpeakerLoudIcon } from './icons'
 import Mark from './Mark'
 import { parseTitle } from '../lib/title'
+import { Name } from './Name'
 
 interface Props {
   player: Player
@@ -14,6 +15,7 @@ interface Props {
 export default function Toolbar({ player, artUrls, disabled }: Props) {
   const { current, playing, loading, progress: downloaded, error, time, duration, volume } = player
   const art = current?.album.art ? artUrls.get(current.album.art.id) : undefined
+  const parsed = current ? parseTitle(current.track.title) : null
   const progress = duration > 0 ? Math.min(1, time / duration) : 0
 
   return (
@@ -49,9 +51,9 @@ export default function Toolbar({ player, artUrls, disabled }: Props) {
           <>
             <div className="lcd-art">{art ? <img src={art} alt="" /> : <div className="art-placeholder" />}</div>
             <div className="lcd-body">
-              <div className="lcd-title">{parseTitle(current.track.title).title}</div>
+              <div className={`lcd-title${parsed?.demo ? ' demo' : ''}`}>{parsed?.title}</div>
               <div className="lcd-sub">
-                {current.artist.name} – {current.album.title}
+                {current.artist.name} – <Name raw={current.album.title} />
               </div>
               <div className="lcd-progress">
                 <span className="lcd-time">{loading ? (downloaded > 0 ? `${Math.floor(downloaded * 100)}%` : '') : formatTime(time)}</span>

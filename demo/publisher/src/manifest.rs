@@ -171,8 +171,9 @@ impl Manifest {
     }
 }
 
+/// Sort key: case-insensitive, ignoring the leading underscore that marks a demo name.
 fn fold(s: &str) -> String {
-    s.to_lowercase()
+    s.trim_start_matches('_').to_lowercase()
 }
 
 /// Deterministic order:

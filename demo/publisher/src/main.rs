@@ -47,7 +47,11 @@ enum Command {
     /// List what's live on the site (paths as the publisher sees them)
     Ls,
     /// Move a track on the site to a new path/number/name, without re-uploading
-    Mv { from: String, to: String },
+    Mv {
+        /// <from> <to> pairs: several moves are applied together
+        #[arg(required = true, num_args = 2.., value_names = ["FROM", "TO"])]
+        paths: Vec<String>,
+    },
     /// Remove tracks from the site by path (as `demos ls` prints them)
     Rm {
         #[arg(required = true)]
@@ -76,11 +80,18 @@ fn run() -> Result<()> {
             }
             return Ok(());
         }
-        Command::Mv { from, to } => {
+        Command::Mv { paths } => {
+            if paths.len() % 2 != 0 {
+                anyhow::bail!("mv takes <from> <to> pairs");
+            }
+            let moves: Vec<(String, String)> = paths.chunks(2).map(|p| (p[0].clone(), p[1].clone())).collect();
             let cfg = config::Config::load(&home)?;
             let secret = config::load_secret(&home)?;
-            let out = sync::move_track(&secret, cfg.remote()?.as_ref(), &from, &to)?;
-            eprintln!("  {from} -> {to}\ndone: {} tracks live", out.tracks);
+            let out = sync::move_tracks(&secret, cfg.remote()?.as_ref(), &moves)?;
+            for (from, to) in &moves {
+                eprintln!("  {from} -> {to}");
+            }
+            eprintln!("done: {} tracks live", out.tracks);
             return Ok(());
         }
         Command::Rm { paths, yes } => {

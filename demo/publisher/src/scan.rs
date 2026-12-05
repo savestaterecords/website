@@ -40,8 +40,6 @@ pub struct AlbumToml {
 #[derive(Debug, Clone)]
 pub struct LocalAlbum {
     pub meta: AlbumToml,
-    /// whether an .album.toml exists (an outbox album without one keeps the site's metadata)
-    pub has_meta: bool,
     pub art: Option<LocalArt>,
 }
 
@@ -86,7 +84,9 @@ pub fn parse_track_name(stem: &str) -> (Option<u32>, String) {
     let trimmed = rest.trim_start();
     let had_space = trimmed.len() != rest.len();
     let after_sep = match trimmed.chars().next() {
-        Some('-' | '.' | '_') => trimmed[1..].trim_start(),
+        Some('-' | '.') => trimmed[1..].trim_start(),
+        // "01_Name" uses _ as the separator; "01 _Name" is a demo name (leading underscore)
+        Some('_') if !had_space => trimmed[1..].trim_start(),
         _ if had_space => trimmed,
         _ => return (None, stem.to_string()),
     };
@@ -172,7 +172,7 @@ pub fn scan(root: &Path) -> Result<Local> {
         if is_misc(&name) {
             let key = AlbumKey { artist: None, album: None };
             if add_wavs(&mut lib, &path, "misc/", &key)? > 0 {
-                lib.albums.insert(key, LocalAlbum { meta: AlbumToml::default(), has_meta: false, art: None });
+                lib.albums.insert(key, LocalAlbum { meta: AlbumToml::default(), art: None });
             }
             continue;
         }
@@ -199,7 +199,7 @@ pub fn scan(root: &Path) -> Result<Local> {
             // A folder with only a cover or only an .album.toml still counts: in an
             // outbox it updates an album that's already on the site.
             if add_wavs(&mut lib, &sub_path, &prefix, &key)? > 0 || art.is_some() || has_meta {
-                lib.albums.insert(key, LocalAlbum { meta, has_meta, art });
+                lib.albums.insert(key, LocalAlbum { meta, art });
             }
         }
     }
@@ -218,6 +218,9 @@ mod tests {
         assert_eq!(parse_track_name("03. Another Song"), (Some(3), "Another Song".into()));
         assert_eq!(parse_track_name("1 - Title"), (Some(1), "Title".into()));
         assert_eq!(parse_track_name("04_Thing"), (Some(4), "Thing".into()));
+        assert_eq!(parse_track_name("05- _Panda"), (Some(5), "_Panda".into()));
+        assert_eq!(parse_track_name("05 _Panda"), (Some(5), "_Panda".into()));
+        assert_eq!(parse_track_name("05__Panda"), (Some(5), "_Panda".into()));
         assert_eq!(parse_track_name("Demo"), (None, "Demo".into()));
         assert_eq!(parse_track_name("1979"), (None, "1979".into()));
         assert_eq!(parse_track_name("99"), (None, "99".into()));

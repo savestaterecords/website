@@ -35,6 +35,8 @@ Artists sort alphabetically (case-insensitive), with "Unknown Artist" last.
 
 `.album.toml` fields, all optional: `title`, `release_order`, `year`, and `tracklist` (track names by position, e.g. `tracklist = ["Deliverance", "Enough"]`; numbers without audio show as named placeholders). Accepted track prefixes are `01-`, `01 `, `01. `, `1 - ` and `01_`. Unnumbered tracks sort after numbered ones, alphabetically.
 
+A leading underscore marks a demo (working) name: `05- _Panda.wav`, `title = "_Debut"`, or `"_Shklarp"` in a tracklist. The site shows it in italics without the underscore, and downloads and media controls drop the underscore. Sorting ignores it.
+
 Everything else is ignored: subfolders inside albums (stems), other formats, dotfiles and `._*` files, and WAVs outside the layout. `.artist.toml` is reserved but nothing reads it yet.
 
 ## Commands
@@ -65,11 +67,11 @@ With `outbox = true` in config.toml, `library_root` is a drop folder that holds 
 - `<artist>/<album>/05.wav` replaces track 05 of that album on the site and keeps its title. A full name (`05-life everlasting.wav`) works too and must match the site's path exactly.
 - New tracks and new albums are added as usual.
 - A folder holding only `cover.jpg`/`cover.png` replaces that album's art (no audio is touched).
-- Albums without `.album.toml` or a cover keep the site's metadata and art.
+- Albums without `.album.toml` or a cover keep the site's metadata and art. An `.album.toml` changes only the fields it sets.
 - Only `demos publish` runs; `prune` and `sync` refuse, since they would delete everything not in the folder.
 - `demos ls` prints the site's track paths, to see what's there and how it's named.
-- `demos mv '<old path>' '<new path>'` moves a track on the site to a new number, name or album without re-uploading (e.g. `03-Downfall.wav` to `04-Downfall.wav`).
-- A folder holding only `.album.toml` updates that album's title, year, order and tracklist.
+- `demos mv '<old path>' '<new path>' [<old> <new> …]` moves tracks on the site to a new number, name or album without re-uploading (e.g. `03-Downfall.wav` to `04-Downfall.wav`). Several pairs go in one manifest write. Rename the outbox copy too if there is one, or the next publish adds the old name back.
+- A folder holding only `.album.toml` updates the album fields it sets (title, year, order, tracklist).
 - `demos rm '<path>' …` removes specific tracks from the site (paths as `demos ls` prints them); works in outbox mode too. Remove the files from the outbox as well, or the next publish adds them back.
 
 The studio machine (Windows 10, WSL) uses this with `library_root = "/mnt/k/Demos_Export"`.
