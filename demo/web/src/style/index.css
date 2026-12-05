@@ -85,20 +85,6 @@ button:disabled {
   position: relative;
 }
 
-/* ---------- status bar (iTunes bottom bar) ---------- */
-.statusbar {
-  flex: none;
-  padding: 4px 12px calc(4px + env(safe-area-inset-bottom));
-  border-top: 1px solid hsl(0 0% 100% / 0.08);
-  color: var(--subtle);
-  font-size: 11px;
-  line-height: 14px;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* ---------- toolbar ---------- */
 
 .toolbar {
@@ -116,8 +102,14 @@ button:disabled {
   z-index: 2;
 }
 
-.transport {
+.toolbar-start {
   justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.transport {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -256,12 +248,6 @@ button:disabled {
 
 .lcd-time:last-child {
   text-align: left;
-}
-
-.toolbar-end {
-  justify-self: end;
-  display: flex;
-  align-items: center;
 }
 
 /* SSR letters mark (currentColor mask, as in the lyrics navbar) */
@@ -570,6 +556,12 @@ input[type="range"]::-moz-range-thumb {
   column-gap: 36px;
 }
 
+.panel-foot {
+  margin-top: 14px;
+  color: hsl(0 0% 100% / 0.5);
+  font-size: 12px;
+}
+
 .ptrack {
   break-inside: avoid;
   display: grid;
@@ -762,10 +754,10 @@ input[type="range"]::-moz-range-thumb {
 
 @media (max-width: 760px) {
   .toolbar {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     grid-template-areas:
-      "transport end"
-      "lcd lcd";
+      "start"
+      "lcd";
     row-gap: 4px;
     padding-top: max(4px, env(safe-area-inset-top));
     padding-bottom: 8px;
@@ -775,13 +767,12 @@ input[type="range"]::-moz-range-thumb {
     grid-area: lcd;
   }
 
-  .transport {
-    grid-area: transport;
-    gap: 10px;
+  .toolbar-start {
+    grid-area: start;
   }
 
-  .toolbar-end {
-    grid-area: end;
+  .transport {
+    gap: 10px;
   }
 
   /* hardware buttons control volume on phones; iOS ignores element volume */
