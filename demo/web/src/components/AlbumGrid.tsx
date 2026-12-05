@@ -277,12 +277,12 @@ export default function AlbumGrid({
                     )
                   })}
                 </ol>
-                <div className="panel-foot">
-                  {formatSpan(open.items.reduce((sum, it) => sum + playWindow(it.track).length, 0))}
-                </div>
               </div>
               <div className="panel-art">
                 {openArt ? <img src={openArt} alt="" /> : <div className="art-placeholder" />}
+              </div>
+              <div className="panel-foot">
+                {formatSpan(open.items.reduce((sum, it) => sum + playWindow(it.track).length, 0))}
               </div>
             </section>
           ) : null,
