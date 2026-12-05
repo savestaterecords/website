@@ -33,7 +33,7 @@ demo/
 
 Artists sort alphabetically (case-insensitive), with "Unknown Artist" last.
 
-`.album.toml` fields: `title`, `release_order`, `year`, all optional. Accepted track prefixes are `01-`, `01 `, `01. `, `1 - ` and `01_`. Unnumbered tracks sort after numbered ones, alphabetically.
+`.album.toml` fields, all optional: `title`, `release_order`, `year`, and `tracklist` (track names by position, e.g. `tracklist = ["Deliverance", "Enough"]`; numbers without audio show as named placeholders). Accepted track prefixes are `01-`, `01 `, `01. `, `1 - ` and `01_`. Unnumbered tracks sort after numbered ones, alphabetically.
 
 Everything else is ignored: subfolders inside albums (stems), other formats, dotfiles and `._*` files, and WAVs outside the layout. `.artist.toml` is reserved but nothing reads it yet.
 
@@ -50,7 +50,7 @@ Other commands: `demos init` creates the config and secret (never overwrites the
 
 Playback skips silence at the start and end of each track: the publisher detects it once (ffmpeg `silencedetect`, below -50 dB for 0.5 s or more, cached) and stores start/end points in the manifest. Downloads stay the complete, untrimmed file. Thresholds are the constants at the top of `publisher/src/media.rs`; bump `TRIM_PROFILE` after changing them so cached points are recomputed.
 
-Vocal versions: a file `vNN-<title>.wav` (or `NN-vMM- <title>.wav`) in an album is the vocal version of that album's track `NN`/`MM`. The site shows one track with a vocals on/off switch (on by default) instead of two tracks. Both files keep their own paths, so either can be replaced on its own (`05.wav` replaces the plain one). A `vNN` file with no track `NN` stays a normal track.
+Vocal versions: a file `vNN-<title>.wav` (or `NN-vMM- <title>.wav`) in an album is the vocal version of that album's track `NN`/`MM`. The site shows one track with a "vox" switch (off by default) instead of two tracks. Both files keep their own paths, so either can be replaced on its own (`05.wav` replaces the plain one). A `vNN` file with no track `NN` stays a normal track.
 
 Playback stays within an album or single: at its last track it stops instead of running into the next one.
 
@@ -68,6 +68,8 @@ With `outbox = true` in config.toml, `library_root` is a drop folder that holds 
 - Albums without `.album.toml` or a cover keep the site's metadata and art.
 - Only `demos publish` runs; `prune` and `sync` refuse, since they would delete everything not in the folder.
 - `demos ls` prints the site's track paths, to see what's there and how it's named.
+- `demos mv '<old path>' '<new path>'` moves a track on the site to a new number, name or album without re-uploading (e.g. `03-Downfall.wav` to `04-Downfall.wav`).
+- A folder holding only `.album.toml` updates that album's title, year, order and tracklist.
 - `demos rm '<path>' …` removes specific tracks from the site (paths as `demos ls` prints them); works in outbox mode too. Remove the files from the outbox as well, or the next publish adds them back.
 
 The studio machine (Windows 10, WSL) uses this with `library_root = "/mnt/k/Demos_Export"`.

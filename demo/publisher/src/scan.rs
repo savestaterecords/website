@@ -32,6 +32,9 @@ pub struct AlbumToml {
     pub title: Option<String>,
     pub release_order: Option<i64>,
     pub year: Option<i32>,
+    /// Track names by position (1st entry = track 1). Names numbers that have no
+    /// audio yet, so the site shows them as named placeholders.
+    pub tracklist: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -56,7 +59,7 @@ pub struct Local {
     pub tracks: BTreeMap<String, LocalTrack>,
 }
 
-fn nfc(s: &str) -> String {
+pub fn nfc(s: &str) -> String {
     s.nfc().collect()
 }
 
@@ -68,7 +71,7 @@ fn is_wav(name: &str) -> bool {
     !is_hidden(name) && name.to_ascii_lowercase().ends_with(".wav")
 }
 
-fn is_misc(name: &str) -> bool {
+pub fn is_misc(name: &str) -> bool {
     name.eq_ignore_ascii_case("misc")
 }
 
@@ -193,7 +196,9 @@ pub fn scan(root: &Path) -> Result<Local> {
             let prefix = format!("{artist}/{sub}/");
             // A folder with only a cover still counts: in an outbox it
             // updates the art of an album that's already on the site.
-            if add_wavs(&mut lib, &sub_path, &prefix, &key)? > 0 || art.is_some() {
+            // A folder with only a cover or only an .album.toml still counts: in an
+            // outbox it updates an album that's already on the site.
+            if add_wavs(&mut lib, &sub_path, &prefix, &key)? > 0 || art.is_some() || has_meta {
                 lib.albums.insert(key, LocalAlbum { meta, has_meta, art });
             }
         }

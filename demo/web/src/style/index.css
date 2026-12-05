@@ -606,8 +606,9 @@ input[type="range"]::-moz-range-thumb {
   background: none;
 }
 
-.ptrack-slot .ptrack-num {
-  color: hsl(0 0% 100% / 0.3);
+.ptrack-slot .ptrack-num,
+.ptrack-slot .ptrack-title {
+  color: hsl(0 0% 100% / 0.38);
 }
 
 .ptrack-tags {

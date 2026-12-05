@@ -27,6 +27,8 @@ export interface Album {
   year: number | null
   release_order: number | null
   art: ObjRef | null
+  /** track names by position, for numbers that have no audio yet */
+  tracklist?: string[]
   tracks: Track[]
 }
 

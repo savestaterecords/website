@@ -77,11 +77,11 @@ export default function App() {
     }
   }, [key])
 
-  // Tracks with a vocal version play it by default; this holds the ones switched to no vocals.
-  const [noVocals, setNoVocals] = useState<Set<string>>(new Set())
-  const variant = (t: Track): Track => (t.vocal && !noVocals.has(t.path) ? t.vocal : t)
+  // Tracks with a vocal version play without vocals by default; this holds the ones switched on.
+  const [vocalsOn, setVocalsOn] = useState<Set<string>>(new Set())
+  const variant = (t: Track): Track => (t.vocal && vocalsOn.has(t.path) ? t.vocal : t)
   function toggleVocals(path: string) {
-    setNoVocals((s) => {
+    setVocalsOn((s) => {
       const n = new Set(s)
       if (n.has(path)) n.delete(path)
       else n.add(path)
@@ -126,8 +126,8 @@ export default function App() {
     setDownloading((s) => new Set(s).add(path))
     try {
       const audio = await library.track(variant(item.track).audio)
-      const instrumental = !!item.track.vocal && noVocals.has(path)
-      const title = parseTitle(item.track.title).title + (instrumental ? ' (instrumental)' : '')
+      const withVocals = !!item.track.vocal && vocalsOn.has(path)
+      const title = parseTitle(item.track.title).title + (withVocals ? ' (vocals)' : '')
       const cover = item.album.art ? await library.artwork(item.album.art).catch(() => null) : null
       const tag = buildId3({
         title,
@@ -170,7 +170,7 @@ export default function App() {
             trackUrl={trackUrl}
             onDownload={(item) => void download(item)}
             variant={variant}
-            noVocals={noVocals}
+            vocalsOn={vocalsOn}
             onToggleVocals={toggleVocals}
           />
         )}

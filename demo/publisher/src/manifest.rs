@@ -73,6 +73,9 @@ pub struct Album {
     pub year: Option<i32>,
     pub release_order: Option<i64>,
     pub art: Option<ObjRef>,
+    /// track names by position, for numbers that have no audio yet
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tracklist: Vec<String>,
     pub tracks: Vec<Track>,
 }
 
@@ -103,6 +106,7 @@ pub struct AlbumInfo {
     pub year: Option<i32>,
     pub release_order: Option<i64>,
     pub art: Option<ObjRef>,
+    pub tracklist: Vec<String>,
 }
 
 /// Flat, unordered form used while reconciling.
@@ -124,7 +128,13 @@ impl Manifest {
                 };
                 st.albums.insert(
                     key.clone(),
-                    AlbumInfo { title, year: album.year, release_order: album.release_order, art: album.art.clone() },
+                    AlbumInfo {
+                        title,
+                        year: album.year,
+                        release_order: album.release_order,
+                        art: album.art.clone(),
+                        tracklist: album.tracklist.clone(),
+                    },
                 );
                 for t in &album.tracks {
                     let mut main = t.clone();
@@ -201,6 +211,7 @@ impl State {
                 year: info.year,
                 release_order: info.release_order,
                 art: info.art.clone(),
+                tracklist: info.tracklist.clone(),
                 tracks,
             });
         }
@@ -290,7 +301,7 @@ pub mod tests {
     }
 
     fn info(order: Option<i64>, title: Option<&str>) -> AlbumInfo {
-        AlbumInfo { title: title.map(Into::into), year: None, release_order: order, art: None }
+        AlbumInfo { title: title.map(Into::into), year: None, release_order: order, art: None, tracklist: vec![] }
     }
 
     fn sample_state() -> State {

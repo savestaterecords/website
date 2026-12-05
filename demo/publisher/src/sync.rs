@@ -235,6 +235,37 @@ pub fn remove_tracks(secret: &Secret, remote: &dyn Remote, paths: &[String]) -> 
     Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects, tracks: manifest.track_count() })
 }
 
+/// Moves a track on the site to a new path (number, title and album come from the
+/// new path, read the same way as a library file). No audio is re-uploaded.
+pub fn move_track(secret: &Secret, remote: &dyn Remote, from: &str, to: &str) -> Result<Outcome> {
+    let old = fetch_manifest(secret, remote)?;
+    let mut st = old.to_state();
+    let to = scan::nfc(to);
+    if st.tracks.contains_key(&to) {
+        bail!("already on the site: {to}");
+    }
+    let (_, mut track) = st.tracks.remove(from).with_context(|| format!("not on the site: {from} (see `demos ls`)"))?;
+    let parts: Vec<&str> = to.split('/').collect();
+    let (key, file) = match parts.as_slice() {
+        [m, f] if scan::is_misc(m) => (AlbumKey { artist: None, album: None }, *f),
+        [a, m, f] if scan::is_misc(m) => (AlbumKey { artist: Some(a.to_string()), album: None }, *f),
+        [a, al, f] => (AlbumKey { artist: Some(a.to_string()), album: Some(al.to_string()) }, *f),
+        _ => bail!("{to}: expected <artist>/<album>/<file>.wav, <artist>/misc/<file>.wav or misc/<file>.wav"),
+    };
+    let stem = file.strip_suffix(".wav").or_else(|| file.strip_suffix(".WAV")).with_context(|| format!("{to}: must end in .wav"))?;
+    let (number, title) = scan::parse_track_name(stem);
+    track.path = to.clone();
+    track.number = number;
+    track.title = title;
+    st.albums.entry(key.clone()).or_insert(AlbumInfo { title: None, year: None, release_order: None, art: None, tracklist: vec![] });
+    st.tracks.insert(to, (key, track));
+    st.albums.retain(|k, _| st.tracks.values().any(|(tk, _)| tk == k));
+    let manifest = st.to_manifest();
+    let json = serde_json::to_vec(&manifest)?;
+    remote.put(&secret.manifest_key(), &crypto::encrypt(secret, INFO_MANIFEST, &json)?, CACHE_MANIFEST)?;
+    Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects: 0, tracks: manifest.track_count() })
+}
+
 pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
     let Prepared { mode, outbox, local, wav_hashes, art_hashes, remote, plan } = prep;
     let mode = *mode;
@@ -317,6 +348,7 @@ pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
                     year: album.meta.year,
                     release_order: album.meta.release_order,
                     art,
+                    tracklist: album.meta.tracklist.clone().unwrap_or_default(),
                 },
             };
             st.albums.insert(key.clone(), info);
@@ -655,6 +687,37 @@ mod tests {
         assert_eq!(e.paths(), vec!["lllll/loops/95_2 [open].wav", "lllll/other/01-x.wav"]);
         assert!(e.manifest().artists[0].albums.iter().any(|a| a.title == "loops" && a.art.is_some()), "album and cover stay");
         assert!(remove_tracks(&e.secret, &e.remote, &["nope.wav".into()]).is_err());
+        e.assert_consistent();
+    }
+
+    #[test]
+    fn mv_renumbers_without_upload_and_tracklist_applies() {
+        let mut e = Env::new();
+        e.write("XROSZ/Revenged Ten Times/01-Revenged Ten Times.wav", b"r");
+        e.write("XROSZ/Revenged Ten Times/03-Downfall.wav", b"d");
+        e.write("XROSZ/Revenged Ten Times/cover.jpg", b"art");
+        e.run(Mode::Publish);
+        let ids = e.stored_objects();
+        move_track(&e.secret, &e.remote, "XROSZ/Revenged Ten Times/03-Downfall.wav", "XROSZ/Revenged Ten Times/04-Downfall.wav")
+            .unwrap();
+        assert_eq!(e.stored_objects(), ids, "nothing uploaded or removed");
+        let t = &e.manifest().artists[0].albums[0].tracks[1];
+        assert_eq!((t.number, t.title.as_str()), (Some(4), "Downfall"));
+        assert!(move_track(&e.secret, &e.remote, "nope.wav", "XROSZ/x/01-a.wav").is_err());
+
+        // outbox folder with only an .album.toml: metadata + tracklist, art and tracks kept
+        fs::remove_dir_all(e.lib.path().join("XROSZ")).unwrap();
+        e.write(
+            "XROSZ/Revenged Ten Times/.album.toml",
+            "release_order = 2\nyear = 2027\ntracklist = [\"Revenged Ten Times\", \"BlackLiquor\", \"Old Habits\", \"Downfall\"]".as_bytes(),
+        );
+        e.outbox = true;
+        let (plan, out) = e.run(Mode::Publish);
+        assert!(plan.add.is_empty() && plan.replace.is_empty() && out.uploaded == 0);
+        let a = &e.manifest().artists[0].albums[0];
+        assert_eq!((a.year, a.release_order, a.tracklist.len()), (Some(2027), Some(2), 4));
+        assert!(a.art.is_some());
+        assert_eq!(a.tracks.len(), 2);
         e.assert_consistent();
     }
 

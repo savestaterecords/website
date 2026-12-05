@@ -20,7 +20,7 @@ interface Props {
   trackUrl: (item: QueueItem) => string
   /** which file of a track plays (vocal version or not) */
   variant: (t: Track) => Track
-  noVocals: Set<string>
+  vocalsOn: Set<string>
   onToggleVocals: (path: string) => void
 }
 
@@ -59,7 +59,7 @@ export default function AlbumGrid({
   focusIndex,
   trackUrl,
   variant,
-  noVocals,
+  vocalsOn,
   onToggleVocals,
 }: Props) {
   const groups = groupByAlbum(queue)
@@ -199,11 +199,12 @@ export default function AlbumGrid({
                   </button>
                 </header>
                 <ol className="panel-tracks">
-                  {withSlots(open.items).map((item) => {
-                    if (typeof item === 'number') {
+                  {withSlots(open.items, open.album.tracklist).map((item) => {
+                    if ('slot' in item) {
                       return (
-                        <li key={`slot-${item}`} className="ptrack ptrack-slot" aria-hidden="true">
-                          <span className="ptrack-num">{item}</span>
+                        <li key={`slot-${item.slot}`} className="ptrack ptrack-slot">
+                          <span className="ptrack-num">{item.slot}</span>
+                          {item.name && <span className="ptrack-title">{item.name}</span>}
                         </li>
                       )
                     }
@@ -227,14 +228,15 @@ export default function AlbumGrid({
                         <span className="ptrack-tags">
                           {item.track.vocal && (
                             <button
-                              className={`vox${noVocals.has(item.track.path) ? '' : ' vox-on'}`}
-                              aria-pressed={!noVocals.has(item.track.path)}
+                              className={`vox${vocalsOn.has(item.track.path) ? ' vox-on' : ''}`}
+                              aria-pressed={vocalsOn.has(item.track.path)}
+                              aria-label="Vocals"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 onToggleVocals(item.track.path)
                               }}
                             >
-                              vocals
+                              vox
                             </button>
                           )}
                           {tags.map((tag, i) => {

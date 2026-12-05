@@ -46,6 +46,8 @@ enum Command {
     Url,
     /// List what's live on the site (paths as the publisher sees them)
     Ls,
+    /// Move a track on the site to a new path/number/name, without re-uploading
+    Mv { from: String, to: String },
     /// Remove tracks from the site by path (as `demos ls` prints them)
     Rm {
         #[arg(required = true)]
@@ -72,6 +74,13 @@ fn run() -> Result<()> {
             if let Ok(cfg) = config::Config::load(&home) {
                 println!("{}", cfg.share_url(&secret));
             }
+            return Ok(());
+        }
+        Command::Mv { from, to } => {
+            let cfg = config::Config::load(&home)?;
+            let secret = config::load_secret(&home)?;
+            let out = sync::move_track(&secret, cfg.remote()?.as_ref(), &from, &to)?;
+            eprintln!("  {from} -> {to}\ndone: {} tracks live", out.tracks);
             return Ok(());
         }
         Command::Rm { paths, yes } => {
