@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { albumKey, statusText } from './status'
+import { albumKey, libraryStatus, statusText } from './status'
 import type { Album, Artist, QueueItem, Track } from './types'
 
 const artist: Artist = { dir: 'XROSZ', name: 'XROSZ', albums: [] }
@@ -23,9 +23,18 @@ describe('statusText', () => {
   ]
   const key = (i: number) => albumKey(q[i])
 
-  it('counts albums with nothing open', () => {
-    expect(statusText(q, null, null)).toBe('3 albums, 7 minutes')
-    expect(statusText(q, null, 0)).toBe('3 albums, 7 minutes')
+  it('counts releases by type with nothing open', () => {
+    expect(statusText(q, null, 0)).toBeNull()
+    expect(libraryStatus(q)).toEqual({ items: '3 items', breakdown: '3 singles', length: '7 minutes' })
+    const lp = album('LP')
+    const ep = album('EP')
+    const big = [
+      ...Array.from({ length: 7 }, (_, i) => item(i, lp, `t${i}`, 60)),
+      ...Array.from({ length: 4 }, (_, i) => item(7 + i, ep, `e${i}`, 60)),
+      item(11, album('Long'), 'drone', 11 * 60),
+      item(12, album('One'), 'song', 200),
+    ]
+    expect(libraryStatus(big).breakdown).toBe('1 album, 2 EPs, 1 single')
   })
   it('totals the open album and notes tentative titles', () => {
     expect(statusText(q, key(0), null)).toBe('2 items, 5 minutes, some tentative titles')

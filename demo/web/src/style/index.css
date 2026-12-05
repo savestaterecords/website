@@ -99,6 +99,10 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+.sb-narrow {
+  display: none;
+}
+
 /* ---------- toolbar ---------- */
 
 .toolbar {
@@ -777,6 +781,14 @@ input[type="range"]::-moz-range-thumb {
 
   .toolbar-start {
     grid-area: start;
+  }
+
+  .sb-wide {
+    display: none;
+  }
+
+  .sb-narrow {
+    display: inline;
   }
 
   .transport {
