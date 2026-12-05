@@ -85,6 +85,20 @@ button:disabled {
   position: relative;
 }
 
+/* ---------- status bar (iTunes bottom bar) ---------- */
+.statusbar {
+  flex: none;
+  padding: 4px 12px calc(4px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  color: var(--subtle);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- toolbar ---------- */
 
 .toolbar {
@@ -467,7 +481,7 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   gap: 28px;
   margin: -8px -26px 0;
-  padding: 26px 26px 40px 30px;
+  padding: 26px 26px 30px 30px;
   background: var(--panel-bg);
   border-top: 1px solid hsl(0 0% 100% / 0.08);
   border-bottom: 1px solid hsl(0 0% 100% / 0.08);
@@ -554,18 +568,6 @@ input[type="range"]::-moz-range-thumb {
   padding: 0;
   columns: 3 230px;
   column-gap: 36px;
-}
-
-/* album length, bottom center of the coloured panel */
-.panel-foot {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: hsl(0 0% 100% / 0.5);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
 }
 
 .ptrack {
@@ -794,7 +796,7 @@ input[type="range"]::-moz-range-thumb {
 
   .panel {
     margin: -6px -14px 0;
-    padding: 20px 14px 38px;
+    padding: 20px 14px 22px;
   }
 
   .panel-close {
