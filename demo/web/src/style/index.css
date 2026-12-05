@@ -617,6 +617,23 @@ input[type="range"]::-moz-range-thumb {
   overflow: hidden;
 }
 
+.vox {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid hsl(0 0% 100% / 0.35);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+  color: hsl(0 0% 100% / 0.55);
+}
+
+.vox-on {
+  background: hsl(0 0% 100% / 0.85);
+  border-color: transparent;
+  color: hsl(0 0% 8%);
+}
+
 .tag {
   flex: none;
   max-width: 14em;

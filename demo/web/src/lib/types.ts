@@ -17,6 +17,8 @@ export interface Track {
   end?: number | null
   wav_sha256: string
   audio: ObjRef
+  /** the same song with vocals ("vNN-" file), when there is one */
+  vocal?: Track | null
 }
 
 export interface Album {

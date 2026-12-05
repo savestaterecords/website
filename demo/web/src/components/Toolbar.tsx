@@ -12,7 +12,7 @@ interface Props {
 }
 
 export default function Toolbar({ player, artUrls, disabled }: Props) {
-  const { current, playing, loading, error, time, duration, volume } = player
+  const { current, playing, loading, progress: downloaded, error, time, duration, volume } = player
   const art = current?.album.art ? artUrls.get(current.album.art.id) : undefined
   const progress = duration > 0 ? Math.min(1, time / duration) : 0
 
@@ -54,7 +54,7 @@ export default function Toolbar({ player, artUrls, disabled }: Props) {
                 {current.artist.name} – {current.album.title}
               </div>
               <div className="lcd-progress">
-                <span className="lcd-time">{loading ? '' : formatTime(time)}</span>
+                <span className="lcd-time">{loading ? (downloaded > 0 ? `${Math.floor(downloaded * 100)}%` : '') : formatTime(time)}</span>
                 <input
                   type="range"
                   className={`scrubber${loading ? ' scrubber-loading' : ''}`}

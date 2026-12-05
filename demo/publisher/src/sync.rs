@@ -265,6 +265,7 @@ pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
             end: trim.end,
             wav_sha256: wav_sha.clone(),
             audio,
+            vocal: None,
         };
         st.tracks.insert(path.clone(), (lt.key.clone(), track));
     }

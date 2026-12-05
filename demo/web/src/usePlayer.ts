@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Library } from './lib/library'
-import { playWindow, type QueueItem } from './lib/types'
+import { playWindow, type QueueItem, type Track } from './lib/types'
 import { parseTitle } from './lib/title'
 
 const VOLUME_KEY = 'demos.volume'
@@ -42,6 +42,8 @@ export interface Player {
   current: QueueItem | null
   playing: boolean
   loading: boolean
+  /** 0..1 while the current track downloads */
+  progress: number
   error: boolean
   time: number
   duration: number
@@ -56,7 +58,16 @@ export interface Player {
   setVolume: (v: number) => void
 }
 
-export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: Map<string, string>): Player {
+/**
+ * `variant` picks which file of a track plays (its vocal version or the plain one);
+ * when it changes for the current track, playback switches over at the same spot.
+ */
+export function usePlayer(
+  library: Library | null,
+  queue: QueueItem[],
+  artUrls: Map<string, string>,
+  variant: (t: Track) => Track,
+): Player {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const unlockedRef = useRef(false)
   const requestRef = useRef(0)
@@ -65,9 +76,11 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
   const winRef = useRef({ start: 0, end: Infinity })
   const advancingRef = useRef(false)
   const cuedRef = useRef(false)
+  const loadedIdRef = useRef<string | null>(null)
   const [index, setIndex] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [error, setError] = useState(false)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -84,29 +97,41 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
     return audioRef.current
   }
 
-  function load(i: number, fromGesture: boolean) {
+  function load(i: number, fromGesture: boolean, opts: { offset?: number; autoplay?: boolean } = {}) {
     if (!library || i < 0 || i >= queue.length) return
     const el = audio()
+    let unlocking = false
     if (fromGesture && !unlockedRef.current) {
       el.src = silentWavUrl()
       el.play().catch(() => {})
       unlockedRef.current = true
+      unlocking = true
     }
     const item = queue[i]
     cuedRef.current = false
     const request = ++requestRef.current
     el.pause()
+    // Drop the previous track's audio right away, so nothing (play button,
+    // space bar, media keys) can resume it while the new one downloads.
+    if (!unlocking) {
+      el.removeAttribute('src')
+      el.load()
+    }
     indexRef.current = i
     setIndex(i)
     setLoading(true)
+    setProgress(0)
     setError(false)
     setTime(0)
-    const win = playWindow(item.track)
-    winRef.current = { start: win.start, end: item.track.end ?? Infinity }
+    const v = variant(item.track)
+    const win = playWindow(v)
+    winRef.current = { start: win.start, end: v.end ?? Infinity }
     advancingRef.current = false
+    loadedIdRef.current = v.audio.id
     setDuration(win.length)
+    setTime(opts.offset ?? 0)
     library
-      .track(item.track.audio)
+      .track(v.audio, [], (f) => request === requestRef.current && setProgress(f))
       .then(({ url }) => {
         if (request !== requestRef.current) return
         el.src = url
@@ -117,7 +142,8 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
       })
       .then(() => {
         if (request !== requestRef.current) return
-        el.currentTime = win.start
+        el.currentTime = win.start + Math.min(opts.offset ?? 0, win.length)
+        if (opts.autoplay === false) return
         // Blocked autoplay, or a pause/skip during loading, leaves the track paused;
         // that isn't an error, the play button starts it.
         return el.play().catch((e: unknown) => {
@@ -127,9 +153,11 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
       .then(() => {
         if (request !== requestRef.current) return
         setLoading(false)
-        // Warm the next track so auto-advance doesn't wait on a download.
+        // Warm the next track of the same album so auto-advance doesn't wait on a download.
         const nextItem = queue[i + 1]
-        if (nextItem) library.track(nextItem.track.audio, [item.track.audio.id]).catch(() => {})
+        if (nextItem && nextItem.album === item.album) {
+          library.track(variant(nextItem.track).audio, [v.audio.id]).catch(() => {})
+        }
       })
       .catch(() => {
         if (request !== requestRef.current) return
@@ -143,13 +171,29 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
     loadRef.current = load
   })
 
+  // Vocal on/off for the current track: switch files at the same position.
+  const wantedId = current ? variant(current.track).audio.id : null
+  useEffect(() => {
+    if (!wantedId || !loadedIdRef.current || wantedId === loadedIdRef.current || index === null) return
+    if (cuedRef.current) {
+      loadedIdRef.current = wantedId
+      setDuration(playWindow(variant(queue[index].track)).length)
+      return
+    }
+    const el = audio()
+    const offset = Math.max(0, el.currentTime - winRef.current.start)
+    loadRef.current(index, true, { offset, autoplay: loading || !el.paused })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedId])
+
   useEffect(() => {
     const el = audio()
     const advance = () => {
       if (advancingRef.current) return
       advancingRef.current = true
+      // Playback stays within one album/single: at its last track, stop.
       const i = indexRef.current
-      if (i !== null && i + 1 < queue.length) loadRef.current(i + 1, false)
+      if (i !== null && i + 1 < queue.length && queue[i + 1].album === queue[i].album) loadRef.current(i + 1, false)
       else el.pause()
     }
     const onTime = () => {
@@ -186,7 +230,7 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
     indexRef.current = i
     setIndex(i)
     setTime(0)
-    setDuration(playWindow(item.track).length)
+    setDuration(playWindow(variant(item.track)).length)
   }
 
   function toggle() {
@@ -197,6 +241,11 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
     }
     if (index === null) {
       if (queue.length) load(0, true)
+      return
+    }
+    if (loading) return // the new track starts on its own once it's ready
+    if (error) {
+      load(index, true)
       return
     }
     if (el.paused) el.play().catch(() => {})
@@ -269,6 +318,7 @@ export function usePlayer(library: Library | null, queue: QueueItem[], artUrls: 
     current,
     playing,
     loading,
+    progress,
     error,
     time,
     duration,

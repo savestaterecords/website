@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { playWindow, type Album, type Artist, type QueueItem } from '../lib/types'
+import { playWindow, type Album, type Artist, type QueueItem, type Track } from '../lib/types'
 import { formatTime } from '../lib/format'
 import { tintFromImage } from '../lib/tint'
 import { parseTitle, tagColors } from '../lib/title'
@@ -18,6 +18,10 @@ interface Props {
   /** track opened by a direct link: its album starts open, the row is highlighted */
   focusIndex: number | null
   trackUrl: (item: QueueItem) => string
+  /** which file of a track plays (vocal version or not) */
+  variant: (t: Track) => Track
+  noVocals: Set<string>
+  onToggleVocals: (path: string) => void
 }
 
 interface Group {
@@ -54,6 +58,9 @@ export default function AlbumGrid({
   onDownload,
   focusIndex,
   trackUrl,
+  variant,
+  noVocals,
+  onToggleVocals,
 }: Props) {
   const groups = groupByAlbum(queue)
   const [openKey, setOpenKey] = useState<string | null>(() =>
@@ -218,6 +225,18 @@ export default function AlbumGrid({
                         </span>
                         <span className="ptrack-title">{title}</span>
                         <span className="ptrack-tags">
+                          {item.track.vocal && (
+                            <button
+                              className={`vox${noVocals.has(item.track.path) ? '' : ' vox-on'}`}
+                              aria-pressed={!noVocals.has(item.track.path)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onToggleVocals(item.track.path)
+                              }}
+                            >
+                              vocals
+                            </button>
+                          )}
                           {tags.map((tag, i) => {
                             const c = tagColors(tag)
                             return (
@@ -227,7 +246,7 @@ export default function AlbumGrid({
                             )
                           })}
                         </span>
-                        <span className="ptrack-time">{formatTime(playWindow(item.track).length)}</span>
+                        <span className="ptrack-time">{formatTime(playWindow(variant(item.track)).length)}</span>
                         <button
                           className="dl-btn"
                           onClick={(e) => {

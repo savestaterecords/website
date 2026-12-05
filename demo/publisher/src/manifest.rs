@@ -35,6 +35,34 @@ pub struct Track {
     /// sha256 of the source WAV, for change detection
     pub wav_sha256: String,
     pub audio: ObjRef,
+    /// "vNN-<title>" file paired with this track (number NN): same song with vocals.
+    /// Its own path/hash stay separate, so it publishes and changes independently.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocal: Option<Box<Track>>,
+}
+
+/// "v01- Shklarp" / "v1 Shklarp" -> Some(1): this file is the vocal version of track 1.
+pub fn vocal_of(title: &str) -> Option<u32> {
+    let rest = title.strip_prefix('v').or_else(|| title.strip_prefix('V'))?;
+    crate::scan::parse_track_name(rest).0
+}
+
+/// Moves each "vNN" track onto the album's track NN as its vocal version.
+/// A "vNN" without a partner (or a second one for the same NN) stays a normal track.
+fn pair_vocals(tracks: Vec<Track>) -> Vec<Track> {
+    let (vocals, mut mains): (Vec<Track>, Vec<Track>) = tracks.into_iter().partition(|t| {
+        t.vocal.is_none() && vocal_of(&t.title).is_some()
+    });
+    let mut loose = Vec::new();
+    for v in vocals {
+        let n = vocal_of(&v.title);
+        match mains.iter_mut().find(|m| m.number == n && m.vocal.is_none() && vocal_of(&m.title).is_none()) {
+            Some(m) => m.vocal = Some(Box::new(v)),
+            None => loose.push(v),
+        }
+    }
+    mains.extend(loose);
+    mains
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -99,7 +127,11 @@ impl Manifest {
                     AlbumInfo { title, year: album.year, release_order: album.release_order, art: album.art.clone() },
                 );
                 for t in &album.tracks {
-                    st.tracks.insert(t.path.clone(), (key.clone(), t.clone()));
+                    let mut main = t.clone();
+                    if let Some(v) = main.vocal.take() {
+                        st.tracks.insert(v.path.clone(), (key.clone(), *v));
+                    }
+                    st.tracks.insert(t.path.clone(), (key.clone(), main));
                 }
             }
         }
@@ -115,6 +147,9 @@ impl Manifest {
                 }
                 for t in &album.tracks {
                     ids.insert(t.audio.id.clone());
+                    if let Some(v) = &t.vocal {
+                        ids.insert(v.audio.id.clone());
+                    }
                 }
             }
         }
@@ -138,7 +173,7 @@ impl State {
     pub fn to_manifest(&self) -> Manifest {
         let mut by_artist: BTreeMap<Option<String>, Vec<Album>> = BTreeMap::new();
         for (key, info) in &self.albums {
-            let mut tracks: Vec<Track> = self
+            let tracks: Vec<Track> = self
                 .tracks
                 .values()
                 .filter(|(k, _)| k == key)
@@ -147,6 +182,7 @@ impl State {
             if tracks.is_empty() {
                 continue;
             }
+            let mut tracks = pair_vocals(tracks);
             tracks.sort_by(|a, b| {
                 let rank = |t: &Track| (t.number.is_none(), t.number.unwrap_or(0));
                 rank(a)
@@ -214,7 +250,39 @@ pub mod tests {
             end: None,
             wav_sha256: format!("wav-{path}"),
             audio: obj(&format!("id-{path}")),
+            vocal: None,
         }
+    }
+
+    #[test]
+    fn vocal_versions_pair_with_their_track() {
+        assert_eq!(vocal_of("v01- Shklarp"), Some(1));
+        assert_eq!(vocal_of("v1 Shklarp"), Some(1));
+        assert_eq!(vocal_of("Vibes"), None);
+        assert_eq!(vocal_of("v01"), None);
+
+        let k = key(Some("XROSZ"), Some("Shklarp"));
+        let mut st = State::default();
+        st.albums.insert(k.clone(), info(None, None));
+        for t in [
+            track("XROSZ/Shklarp/01- Shklarp.wav", Some(1), "Shklarp"),
+            track("XROSZ/Shklarp/v01- Shklarp.wav", None, "v01- Shklarp"),
+            track("XROSZ/Shklarp/02-B.wav", Some(2), "B"),
+            track("XROSZ/Shklarp/04-v02- B.wav", Some(4), "v02- B"),
+            track("XROSZ/Shklarp/v09- Lonely.wav", None, "v09- Lonely"),
+        ] {
+            st.tracks.insert(t.path.clone(), (k.clone(), t));
+        }
+        let m = st.to_manifest();
+        let album = &m.artists[0].albums[0];
+        let titles: Vec<&str> = album.tracks.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(titles, vec!["Shklarp", "B", "v09- Lonely"], "unpaired v-track stays a track");
+        assert_eq!(album.tracks[0].vocal.as_ref().unwrap().path, "XROSZ/Shklarp/v01- Shklarp.wav");
+        assert_eq!(album.tracks[1].vocal.as_ref().unwrap().path, "XROSZ/Shklarp/04-v02- B.wav");
+        assert_eq!(m.object_ids().len(), 5, "vocal audio stays referenced");
+        // flat state keeps every file as its own entry, and round-trips
+        assert_eq!(m.to_state().tracks.len(), 5);
+        assert_eq!(m.to_state().to_manifest(), m);
     }
 
     fn key(artist: Option<&str>, album: Option<&str>) -> AlbumKey {

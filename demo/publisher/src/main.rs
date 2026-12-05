@@ -104,6 +104,9 @@ fn run() -> Result<()> {
                 for album in &artist.albums {
                     for t in &album.tracks {
                         println!("{}", t.path);
+                        if let Some(v) = &t.vocal {
+                            println!("{}", v.path);
+                        }
                     }
                 }
             }

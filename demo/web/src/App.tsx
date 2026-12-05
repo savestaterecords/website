@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Library, NoLibraryError } from './lib/library'
-import { toQueue, type Manifest, type QueueItem } from './lib/types'
+import { toQueue, type Manifest, type QueueItem, type Track } from './lib/types'
 import { buildId3, downloadName } from './lib/id3'
 import { parseTitle } from './lib/title'
 import { usePlayer } from './usePlayer'
@@ -77,7 +77,19 @@ export default function App() {
     }
   }, [key])
 
-  const player = usePlayer(library, queue, artUrls)
+  // Tracks with a vocal version play it by default; this holds the ones switched to no vocals.
+  const [noVocals, setNoVocals] = useState<Set<string>>(new Set())
+  const variant = (t: Track): Track => (t.vocal && !noVocals.has(t.path) ? t.vocal : t)
+  function toggleVocals(path: string) {
+    setNoVocals((s) => {
+      const n = new Set(s)
+      if (n.has(path)) n.delete(path)
+      else n.add(path)
+      return n
+    })
+  }
+
+  const player = usePlayer(library, queue, artUrls, variant)
 
   // A direct link cues its track: highlighted and ready, starts on play.
   const cue = player.cue
@@ -113,10 +125,12 @@ export default function App() {
     const path = item.track.path
     setDownloading((s) => new Set(s).add(path))
     try {
-      const audio = await library.track(item.track.audio)
+      const audio = await library.track(variant(item.track).audio)
+      const instrumental = !!item.track.vocal && noVocals.has(path)
+      const title = parseTitle(item.track.title).title + (instrumental ? ' (instrumental)' : '')
       const cover = item.album.art ? await library.artwork(item.album.art).catch(() => null) : null
       const tag = buildId3({
-        title: parseTitle(item.track.title).title,
+        title,
         artist: item.artist.name,
         album: item.album.title,
         track: item.track.number,
@@ -126,7 +140,7 @@ export default function App() {
       const url = URL.createObjectURL(new Blob([tag, audio.bytes], { type: 'audio/mpeg' }))
       const a = document.createElement('a')
       a.href = url
-      a.download = downloadName(item.artist.name, parseTitle(item.track.title).title)
+      a.download = downloadName(item.artist.name, title)
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -155,6 +169,9 @@ export default function App() {
             focusIndex={focusIndex}
             trackUrl={trackUrl}
             onDownload={(item) => void download(item)}
+            variant={variant}
+            noVocals={noVocals}
+            onToggleVocals={toggleVocals}
           />
         )}
         {status.kind !== 'ready' || queue.length === 0 ? (

@@ -8,11 +8,29 @@ const AUDIO_CACHE_LIMIT = 8
 
 export class NoLibraryError extends Error {}
 
-async function fetchBytes(path: string, cache: RequestCache = 'default'): Promise<Bytes> {
+async function fetchBytes(
+  path: string,
+  cache: RequestCache = 'default',
+  onProgress?: (fraction: number) => void,
+): Promise<Bytes> {
   const res = await fetch(`${DATA_URL}/${path}`, { cache })
   if (res.status === 404) throw new NoLibraryError(path)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return new Uint8Array(await res.arrayBuffer())
+  const total = Number(res.headers.get('Content-Length'))
+  if (!onProgress || !res.body || !total) return new Uint8Array(await res.arrayBuffer())
+  const out = new Uint8Array(total)
+  const reader = res.body.getReader()
+  let got = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (got + value.length > total) throw new Error('response longer than Content-Length')
+    out.set(value, got)
+    got += value.length
+    onProgress(got / total)
+  }
+  if (got !== total) throw new Error('response shorter than Content-Length')
+  return out
 }
 
 interface Decoded {
@@ -37,8 +55,11 @@ export class Library {
     return { library, manifest: JSON.parse(new TextDecoder().decode(json)) as Manifest }
   }
 
+  /** Download progress listener per object id (the latest caller wins). */
+  private progress = new Map<string, (fraction: number) => void>()
+
   private load(ref: ObjRef): Promise<Decoded> {
-    return fetchBytes(`o/${ref.id}`)
+    return fetchBytes(`o/${ref.id}`, 'default', (f) => this.progress.get(ref.id)?.(f))
       .then((data) => decryptObject(this.secret, INFO_OBJECT, data))
       .then((bytes) => ({ bytes, url: URL.createObjectURL(new Blob([bytes], { type: ref.mime })) }))
   }
@@ -60,7 +81,8 @@ export class Library {
   // so playback starts immediately and seeking works without the full
   // download. The storage format is already chunked for this; no re-upload
   // will be needed.
-  track(ref: ObjRef, keep: string[] = []): Promise<Decoded> {
+  track(ref: ObjRef, keep: string[] = [], onProgress?: (fraction: number) => void): Promise<Decoded> {
+    if (onProgress) this.progress.set(ref.id, onProgress)
     let p = this.audio.get(ref.id)
     if (p) {
       // refresh LRU position

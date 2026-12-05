@@ -50,6 +50,10 @@ Other commands: `demos init` creates the config and secret (never overwrites the
 
 Playback skips silence at the start and end of each track: the publisher detects it once (ffmpeg `silencedetect`, below -50 dB for 0.5 s or more, cached) and stores start/end points in the manifest. Downloads stay the complete, untrimmed file. Thresholds are the constants at the top of `publisher/src/media.rs`; bump `TRIM_PROFILE` after changing them so cached points are recomputed.
 
+Vocal versions: a file `vNN-<title>.wav` (or `NN-vMM- <title>.wav`) in an album is the vocal version of that album's track `NN`/`MM`. The site shows one track with a vocals on/off switch (on by default) instead of two tracks. Both files keep their own paths, so either can be replaced on its own (`05.wav` replaces the plain one). A `vNN` file with no track `NN` stays a normal track.
+
+Playback stays within an album or single: at its last track it stops instead of running into the next one.
+
 Each track's identity is its path, so a rename is a delete plus an add. An unchanged WAV is never transcoded again. Hashes are cached by size and mtime, and MP3s by WAV hash. Changes to covers or TOML never re-encode audio. ID3 tags (title, artist, album, track, year, cover) are written by the browser at download time, so the stored MP3s carry no tags.
 
 If the library root is missing (drive unmounted), the command fails instead of treating it as an empty library. A manifest that exists but won't decrypt also stops the run.
