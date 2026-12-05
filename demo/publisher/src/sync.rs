@@ -242,13 +242,49 @@ pub fn move_tracks(secret: &Secret, remote: &dyn Remote, moves: &[(String, Strin
     let old = fetch_manifest(secret, remote)?;
     let mut st = old.to_state();
     for (from, to) in moves {
-        move_one(&mut st, from, to)?;
+        let is_wav = |p: &str| p.to_lowercase().ends_with(".wav");
+        match (is_wav(from), is_wav(to)) {
+            (true, true) => move_one(&mut st, from, to)?,
+            (false, false) => move_album(&mut st, from, to)?,
+            _ => bail!("{from} -> {to}: move a track to a .wav path, or an album folder to a folder"),
+        }
     }
     st.albums.retain(|k, _| st.tracks.values().any(|(tk, _)| tk == k));
     let manifest = st.to_manifest();
     let json = serde_json::to_vec(&manifest)?;
     remote.put(&secret.manifest_key(), &crypto::encrypt(secret, INFO_MANIFEST, &json)?, CACHE_MANIFEST)?;
     Ok(Outcome { manifest_written: true, uploaded: 0, deleted_objects: 0, tracks: manifest.track_count() })
+}
+
+/// Renames an album folder on the site ("XROSZ/Album 01" -> "XROSZ/Debut"): its tracks,
+/// cover, year, order and tracklist move with it.
+fn move_album(st: &mut State, from: &str, to: &str) -> Result<()> {
+    let key = |p: &str| -> Result<AlbumKey> {
+        match p.trim_end_matches('/').split('/').collect::<Vec<_>>().as_slice() {
+            [a, al] if !scan::is_misc(al) => Ok(AlbumKey { artist: Some(a.to_string()), album: Some(al.to_string()) }),
+            _ => bail!("{p}: expected <artist>/<album>"),
+        }
+    };
+    let (old, new) = (key(from)?, key(&scan::nfc(to))?);
+    if old.artist != new.artist {
+        bail!("{from} -> {to}: an album can only be renamed within its artist");
+    }
+    if st.albums.contains_key(&new) || st.tracks.values().any(|(k, _)| k == &new) {
+        bail!("already on the site: {to}");
+    }
+    let mut info = st.albums.remove(&old).with_context(|| format!("no album on the site: {from} (see `demos ls`)"))?;
+    if info.title.as_deref() == new.album.as_deref() {
+        info.title = None;
+    }
+    st.albums.insert(new.clone(), info);
+    let prefix = format!("{}/{}/", new.artist.as_deref().unwrap_or_default(), new.album.as_deref().unwrap_or_default());
+    let paths: Vec<String> = st.tracks.iter().filter(|(_, (k, _))| k == &old).map(|(p, _)| p.clone()).collect();
+    for path in paths {
+        let (_, mut track) = st.tracks.remove(&path).expect("listed above");
+        track.path = format!("{prefix}{}", path.rsplit('/').next().unwrap_or_default());
+        st.tracks.insert(track.path.clone(), (new.clone(), track));
+    }
+    Ok(())
 }
 
 fn move_one(st: &mut State, from: &str, to: &str) -> Result<()> {
@@ -753,6 +789,15 @@ mod tests {
         .unwrap();
         let titles: Vec<String> = e.manifest().artists[0].albums[0].tracks.iter().map(|t| t.title.clone()).collect();
         assert_eq!(titles, vec!["_Revenged Ten Times", "_Downfall"]);
+
+        // an album folder rename carries tracks, cover and metadata
+        move_tracks(&e.secret, &e.remote, &[("XROSZ/Revenged Ten Times".into(), "XROSZ/_Revenged Ten Times".into())]).unwrap();
+        let a = &e.manifest().artists[0].albums[0];
+        assert_eq!((a.dir.as_deref(), a.title.as_str(), a.year, a.tracklist.len()), (Some("_Revenged Ten Times"), "_Revenged Ten Times", Some(2027), 4));
+        assert!(a.art.is_some());
+        assert!(a.tracks.iter().all(|t| t.path.starts_with("XROSZ/_Revenged Ten Times/")));
+        assert_eq!(e.stored_objects(), ids, "nothing uploaded or removed");
+        assert!(move_tracks(&e.secret, &e.remote, &[("XROSZ/nope".into(), "XROSZ/x".into())]).is_err());
         e.assert_consistent();
     }
 

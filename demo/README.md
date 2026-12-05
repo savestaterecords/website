@@ -70,7 +70,7 @@ With `outbox = true` in config.toml, `library_root` is a drop folder that holds 
 - Albums without `.album.toml` or a cover keep the site's metadata and art. An `.album.toml` changes only the fields it sets.
 - Only `demos publish` runs; `prune` and `sync` refuse, since they would delete everything not in the folder.
 - `demos ls` prints the site's track paths, to see what's there and how it's named.
-- `demos mv '<old path>' '<new path>' [<old> <new> …]` moves tracks on the site to a new number, name or album without re-uploading (e.g. `03-Downfall.wav` to `04-Downfall.wav`). Several pairs go in one manifest write. Rename the outbox copy too if there is one, or the next publish adds the old name back.
+- `demos mv '<old path>' '<new path>' [<old> <new> …]` moves tracks on the site to a new number, name or album without re-uploading (e.g. `03-Downfall.wav` to `04-Downfall.wav`). An album folder moves the same way (`demos mv 'XROSZ/Album 01' 'XROSZ/_Debut'`), keeping its cover, year, order and tracklist. Several pairs go in one manifest write. Rename the outbox copy too if there is one, or the next publish adds the old name back.
 - A folder holding only `.album.toml` updates the album fields it sets (title, year, order, tracklist).
 - `demos rm '<path>' …` removes specific tracks from the site (paths as `demos ls` prints them); works in outbox mode too. Remove the files from the outbox as well, or the next publish adds them back.
 
