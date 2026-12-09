@@ -1121,13 +1121,18 @@ button.np-row-now:hover {
     max-width: none;
   }
 
+  /* phones: lyrics and tracklist run at full height inside the one scrolling page,
+     so a swipe on either scrolls the page instead of getting caught */
   .np-lyrics {
     flex: none;
-    height: 50vh;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .np-list {
     max-height: none;
+    overflow: visible;
   }
 
   .np-title {
