@@ -2,7 +2,10 @@ import type { CSSProperties } from "react";
 import type { Player } from "../usePlayer";
 import { formatTime } from "../lib/format";
 import {
+  LibraryIcon,
   NextIcon,
+  NowPlayingIcon,
+  SetlistIcon,
   PauseIcon,
   PlayIcon,
   PrevIcon,
@@ -13,13 +16,29 @@ import Mark from "./Mark";
 import { parseTitle } from "../lib/title";
 import { Name } from "./Name";
 
+export type Tab = "library" | "now-playing" | "setlists";
+
+const TABS: { id: Tab; label: string; Icon: typeof LibraryIcon }[] = [
+  { id: "library", label: "Library", Icon: LibraryIcon },
+  { id: "now-playing", label: "Now Playing", Icon: NowPlayingIcon },
+  { id: "setlists", label: "Setlists", Icon: SetlistIcon },
+];
+
 interface Props {
   player: Player;
   artUrls: Map<string, string>;
   disabled?: boolean;
+  tab: Tab;
+  onTab: (tab: Tab) => void;
 }
 
-export default function Toolbar({ player, artUrls, disabled }: Props) {
+export default function Toolbar({
+  player,
+  artUrls,
+  disabled,
+  tab,
+  onTab,
+}: Props) {
   const {
     current,
     playing,
@@ -133,6 +152,22 @@ export default function Toolbar({ player, artUrls, disabled }: Props) {
           <span className="lcd-name">Save State Records Demos</span>
         )}
       </div>
+
+      <nav className="tabs" role="tablist" aria-label="View">
+        {TABS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            role="tab"
+            className={`tab${tab === id ? " tab-on" : ""}`}
+            aria-selected={tab === id}
+            aria-label={label}
+            title={label}
+            onClick={() => onTab(id)}
+          >
+            <Icon />
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }

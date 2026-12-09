@@ -3,7 +3,8 @@ import type { CSSProperties } from 'react'
 import { playWindow, type Album, type Artist, type QueueItem, type Track } from '../lib/types'
 import { formatTime } from '../lib/format'
 import { tintFromImage } from '../lib/tint'
-import { parseTitle, tagColors } from '../lib/title'
+import { demoName, parseTitle, tagColors } from '../lib/title'
+import { TITLE_FONT, isArabic, useFontReady } from '../lib/useFontReady'
 import { Name } from './Name'
 import { withSlots } from '../lib/slots'
 import { albumKey } from '../lib/status'
@@ -97,6 +98,8 @@ export default function AlbumGrid({
 
   const openIndex = groups.findIndex((g) => g.key === openKey)
   const open = openIndex >= 0 ? groups[openIndex] : null
+  const openTitle = demoName(open?.album.title ?? '')
+  const titleReady = useFontReady(openTitle.name, openTitle.demo ? `italic ${TITLE_FONT}` : TITLE_FONT)
   const panelAfter = open ? Math.min(Math.floor(openIndex / columns) * columns + columns - 1, groups.length - 1) : -1
   const openArt = open?.album.art ? artUrls.get(open.album.art.id) : undefined
 
@@ -125,11 +128,13 @@ export default function AlbumGrid({
     const focused = panel?.querySelector('.ptrack-focus')
     if (focused) focused.scrollIntoView({ block: 'center', behavior: 'smooth' })
     else panel?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpenKey(null)
+    // While another tab is showing, the library (hidden) keeps its open album.
+    const hidden = () => !!gridRef.current?.closest('[hidden]')
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !hidden() && setOpenKey(null)
     // Clicking anywhere outside the panel closes it. Tiles toggle themselves,
     // and the player bar stays usable without closing the album.
     const onPointer = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest('.panel, .tile, .toolbar')) setOpenKey(null)
+      if (!hidden() && !(e.target as Element | null)?.closest('.panel, .tile, .toolbar, .statusbar')) setOpenKey(null)
     }
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -191,7 +196,7 @@ export default function AlbumGrid({
               <div className="panel-main">
                 <header className="panel-head">
                   <div className="panel-titles">
-                    <h2 className="panel-title">
+                    <h2 className={`panel-title${isArabic(openTitle.name) ? ' title-tall' : ''}${titleReady ? '' : ' font-pending'}`}>
                       <Name raw={open.album.title} />
                     </h2>
                     <div className="panel-sub">

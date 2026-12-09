@@ -5,15 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:live": "VITE_DATA_URL=https://demo-data.savestate.fm vite --port 5173 --strictPort",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/amiri": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
+    "@fontsource/kaisei-harunoumi": "^5.3.2",
+    "@fontsource/tiro-devanagari-hindi": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

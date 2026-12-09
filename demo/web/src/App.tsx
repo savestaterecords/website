@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Library, NoLibraryError } from './lib/library'
 import { toQueue, type Manifest, type QueueItem, type Track } from './lib/types'
 import { buildId3, downloadName } from './lib/id3'
 import { demoName, parseTitle } from './lib/title'
 import StatusBar from './components/StatusBar'
+import NowPlaying from './components/NowPlaying'
+import type { Tab } from './components/Toolbar'
 import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
 import AlbumGrid from './components/AlbumGrid'
@@ -31,6 +33,17 @@ export default function App() {
   const [ids, setIds] = useState<Map<string, string>>(new Map())
   const [focusIndex, setFocusIndex] = useState<number | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('library')
+  // each tab keeps its own scroll position in the shared main area
+  const mainRef = useRef<HTMLElement>(null)
+  const scrolls = useRef(new Map<Tab, number>())
+  const switchTab = (next: Tab) => {
+    if (mainRef.current) scrolls.current.set(tab, mainRef.current.scrollTop)
+    setTab(next)
+  }
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = scrolls.current.get(tab) ?? 0
+  }, [tab])
 
   useEffect(() => {
     const onNav = () => setKey(readKey())
@@ -158,26 +171,50 @@ export default function App() {
 
   return (
     <div className="app">
-      <Toolbar player={player} artUrls={artUrls} disabled={status.kind !== 'ready' || queue.length === 0} />
-      <main className="app-main">
-        {status.kind === 'ready' && queue.length > 0 && (
-          <AlbumGrid
+      <Toolbar
+        player={player}
+        artUrls={artUrls}
+        disabled={status.kind !== 'ready' || queue.length === 0}
+        tab={tab}
+        onTab={switchTab}
+      />
+      <main className="app-main" ref={mainRef}>
+        {tab === 'now-playing' && (
+          <NowPlaying
+            current={player.current}
+            playing={player.playing}
             queue={queue}
             artUrls={artUrls}
-            currentIndex={player.current?.index ?? null}
-            playing={player.playing}
-            downloading={downloading}
-            onPlay={player.playIndex}
-            focusIndex={focusIndex}
-            trackUrl={trackUrl}
-            onDownload={(item) => void download(item)}
             variant={variant}
-            vocalsOn={vocalsOn}
-            onToggleVocals={toggleVocals}
-            onOpenChange={setOpenKey}
+            onPlay={player.playIndex}
           />
         )}
-        {status.kind !== 'ready' || queue.length === 0 ? (
+        {tab === 'setlists' && (
+          <div className="notice">
+            <p>No content yet</p>
+          </div>
+        )}
+        {/* the library stays mounted on other tabs so the open album and scroll survive */}
+        {status.kind === 'ready' && queue.length > 0 && (
+          <div hidden={tab !== 'library'}>
+            <AlbumGrid
+              queue={queue}
+              artUrls={artUrls}
+              currentIndex={player.current?.index ?? null}
+              playing={player.playing}
+              downloading={downloading}
+              onPlay={player.playIndex}
+              focusIndex={focusIndex}
+              trackUrl={trackUrl}
+              onDownload={(item) => void download(item)}
+              variant={variant}
+              vocalsOn={vocalsOn}
+              onToggleVocals={toggleVocals}
+              onOpenChange={setOpenKey}
+            />
+          </div>
+        )}
+        {tab === 'library' && (status.kind !== 'ready' || queue.length === 0) ? (
           <div className="notice">
             <Mark className="notice-mark" />
             <p>

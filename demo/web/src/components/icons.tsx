@@ -76,3 +76,26 @@ export const DownloadIcon = ({ className }: P) => (
     />
   </svg>
 )
+
+// Tabs
+
+export const LibraryIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="currentColor" />
+  </svg>
+)
+
+export const NowPlayingIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M6 2.5L14 1v9.6a2.2 2.2 0 1 1-1.5-2.1V4.6L7.5 5.5v6.6A2.2 2.2 0 1 1 6 10z" fill="currentColor" />
+  </svg>
+)
+
+export const SetlistIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M1.5 3h2v2h-2zM5.5 3.25h9v1.5h-9zM1.5 7h2v2h-2zM5.5 7.25h9v1.5h-9zM1.5 11h2v2h-2zM5.5 11.25h9v1.5h-9z"
+      fill="currentColor"
+    />
+  </svg>
+)

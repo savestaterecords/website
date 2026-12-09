@@ -91,6 +91,8 @@ cd web && npm install && npm run dev
 
 The Vite dev server serves `.dev/remote` at `/__data` (with Range support), standing in for R2.
 
+To preview against the real library instead: `cd web && npm run dev:live`, then open `http://localhost:5173/<secret>` (`demos url` with localhost in place of the domain). The R2 CORS rule allows that origin; the port is fixed so it keeps matching.
+
 Tests:
 
 ```zsh
