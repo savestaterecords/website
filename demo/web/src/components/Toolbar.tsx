@@ -9,6 +9,8 @@ import {
   PauseIcon,
   PlayIcon,
   PrevIcon,
+  RepeatIcon,
+  SearchIcon,
   SpeakerIcon,
   SpeakerLoudIcon,
 } from "./icons";
@@ -30,6 +32,8 @@ interface Props {
   disabled?: boolean;
   tab: Tab;
   onTab: (tab: Tab) => void;
+  query: string;
+  onQuery: (query: string) => void;
 }
 
 export default function Toolbar({
@@ -38,6 +42,8 @@ export default function Toolbar({
   disabled,
   tab,
   onTab,
+  query,
+  onQuery,
 }: Props) {
   const {
     current,
@@ -83,6 +89,27 @@ export default function Toolbar({
             aria-label="Next"
           >
             <NextIcon />
+          </button>
+          <button
+            className={`tb-btn tb-btn-repeat${player.repeat === "off" ? "" : " tb-btn-on"}`}
+            onClick={player.cycleRepeat}
+            aria-label={
+              player.repeat === "off"
+                ? "Repeat: off"
+                : player.repeat === "album"
+                  ? "Repeat: album"
+                  : "Repeat: this track"
+            }
+            title={
+              player.repeat === "off"
+                ? "Repeat: off"
+                : player.repeat === "album"
+                  ? "Repeat: album"
+                  : "Repeat: this track"
+            }
+          >
+            <RepeatIcon />
+            {player.repeat === "one" && <span className="tb-repeat-one">1</span>}
           </button>
           <div className="volume">
             <SpeakerIcon className="volume-icon" />
@@ -153,6 +180,25 @@ export default function Toolbar({
         )}
       </div>
 
+      <div className="toolbar-end">
+      <label className="search">
+        <SearchIcon className="search-icon" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              onQuery("");
+              e.currentTarget.blur();
+            }
+          }}
+          placeholder="Search"
+          aria-label="Search the library"
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </label>
       <nav className="tabs" role="tablist" aria-label="View">
         {TABS.map(({ id, label, Icon }) => (
           <button
@@ -168,6 +214,7 @@ export default function Toolbar({
           </button>
         ))}
       </nav>
+      </div>
     </header>
   );
 }

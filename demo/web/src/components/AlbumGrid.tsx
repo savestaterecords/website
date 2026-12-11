@@ -7,6 +7,7 @@ import { demoName, parseTitle, tagColors } from '../lib/title'
 import { TITLE_FONT, isArabic, useFontReady } from '../lib/useFontReady'
 import { Name } from './Name'
 import { withSlots } from '../lib/slots'
+import { matches, terms } from '../lib/search'
 import { albumKey } from '../lib/status'
 import { CheckIcon, DownloadIcon, LinkIcon, PlayIcon, SpeakerIcon } from './icons'
 
@@ -27,6 +28,8 @@ interface Props {
   onToggleVocals: (path: string) => void
   /** reports the open album (its key) for the status bar */
   onOpenChange: (key: string | null) => void
+  /** search text: only albums with a matching track are shown */
+  query: string
 }
 
 interface Group {
@@ -67,10 +70,20 @@ export default function AlbumGrid({
   vocalsOn,
   onToggleVocals,
   onOpenChange,
+  query,
 }: Props) {
-  const groups = groupByAlbum(queue)
+  const words = terms(query)
+  // Searching: albums with at least one matching track; `hits` marks those tracks, but only
+  // where the match narrows an album down (a query naming the album or artist marks nothing).
+  const all = groupByAlbum(queue)
+  const groups = words.length ? all.filter((g) => g.items.some((it) => matches(it, words))) : all
+  const hits = new Set<number>()
+  for (const g of groups) {
+    const found = words.length ? g.items.filter((it) => matches(it, words)) : []
+    if (found.length < g.items.length) for (const it of found) hits.add(it.index)
+  }
   const [openKey, setOpenKey] = useState<string | null>(() =>
-    focusIndex === null ? null : (groups.find((g) => g.items.some((it) => it.index === focusIndex))?.key ?? null),
+    focusIndex === null ? null : (all.find((g) => g.items.some((it) => it.index === focusIndex))?.key ?? null),
   )
   const [copied, setCopied] = useState<string | null>(null)
   useEffect(() => onOpenChange(openKey), [openKey, onOpenChange])
@@ -130,7 +143,9 @@ export default function AlbumGrid({
     else panel?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     // While another tab is showing, the library (hidden) keeps its open album.
     const hidden = () => !!gridRef.current?.closest('[hidden]')
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !hidden() && setOpenKey(null)
+    // (Escape in the search field clears the search instead)
+    const onKey = (e: KeyboardEvent) =>
+      e.key === 'Escape' && !hidden() && !(e.target as Element | null)?.closest?.('input') && setOpenKey(null)
     // Clicking anywhere outside the panel closes it. Tiles toggle themselves,
     // and the player bar stays usable without closing the album.
     const onPointer = (e: PointerEvent) => {
@@ -155,6 +170,7 @@ export default function AlbumGrid({
 
   return (
     <div className="albums" ref={gridRef}>
+      {words.length > 0 && groups.length === 0 && <p className="albums-empty">No matches for “{query.trim()}”</p>}
       {groups.map((g, i) => {
         const art = g.album.art ? artUrls.get(g.album.art.id) : undefined
         const isOpen = g.key === openKey
@@ -227,7 +243,7 @@ export default function AlbumGrid({
                     return (
                       <li
                         key={item.track.path}
-                        className={`ptrack${isCurrent ? ' ptrack-current' : ''}${item.index === focusIndex ? ' ptrack-focus' : ''}`}
+                        className={`ptrack${isCurrent ? ' ptrack-current' : ''}${item.index === focusIndex ? ' ptrack-focus' : ''}${hits.has(item.index) ? ' ptrack-hit' : ''}`}
                         onClick={() => onPlay(item.index)}
                       >
                         <span className="ptrack-num">

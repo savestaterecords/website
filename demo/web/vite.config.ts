@@ -1,4 +1,4 @@
-import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
+import { defineConfig, searchForWorkspaceRoot, transformWithOxc, type Plugin } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import fs from 'node:fs'
@@ -41,6 +41,31 @@ function localData(): Plugin {
   }
 }
 
+// The streaming service worker (sw/sw.ts), served and built as /sw.js: it has to sit at the
+// site root to control /__stream/*, and has no imports, so a plain transpile is enough.
+const SW_SRC = path.join(import.meta.dirname, 'sw/sw.ts')
+
+async function swCode(): Promise<string> {
+  return (await transformWithOxc(fs.readFileSync(SW_SRC, 'utf8'), SW_SRC)).code
+}
+
+function serviceWorker(): Plugin {
+  return {
+    name: 'demos-sw',
+    configureServer(server) {
+      server.middlewares.use('/sw.js', async (_req, res) => {
+        res.setHeader('Content-Type', 'text/javascript')
+        res.setHeader('Cache-Control', 'no-cache')
+        res.end(await swCode())
+      })
+    },
+    async generateBundle() {
+      this.addWatchFile(SW_SRC)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: await swCode() })
+    },
+  }
+}
+
 // Lyrics, read-only from the lyrics site's data (../../lyrics/src/data/lyrics/<artist>/<release>/<NN-slug>.ts).
 // `virtual:lyrics` lists every lyric with a lazy import, so each one is its own chunk, loaded only when
 // its track plays. Files marked `private: true` are left out of the build. No lyrics folder (e.g. on a
@@ -78,5 +103,6 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     localData(),
     lyrics(),
+    serviceWorker(),
   ],
 })

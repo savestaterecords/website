@@ -1,4 +1,14 @@
-import { INFO_MANIFEST, INFO_OBJECT, decryptObject, importSecret, manifestPath, type Bytes } from './crypto'
+import {
+  HEADER_LEN,
+  INFO_MANIFEST,
+  INFO_OBJECT,
+  decryptObject,
+  importSecret,
+  manifestPath,
+  objectKey,
+  parseHeader,
+  type Bytes,
+} from './crypto'
 import type { Manifest, ObjRef } from './types'
 
 const DATA_URL = String(import.meta.env.VITE_DATA_URL ?? '/__data').replace(/\/$/, '')
@@ -33,6 +43,34 @@ async function fetchBytes(
   return out
 }
 
+/**
+ * The streaming service worker (sw/sw.ts), once it controls this page; null where service
+ * workers aren't available (then tracks are downloaded whole, as before).
+ */
+const streamWorker: Promise<ServiceWorker | null> = Promise.race([
+  setUpStreamWorker(),
+  // a browser that never settles registration (blocked, private mode) just downloads whole tracks
+  new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+])
+
+async function setUpStreamWorker(): Promise<ServiceWorker | null> {
+  if (!('serviceWorker' in navigator)) return null
+  try {
+    await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    await navigator.serviceWorker.ready
+    if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller
+    // first visit: the worker claims this page as it activates
+    return await new Promise<ServiceWorker | null>((resolve) => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => resolve(navigator.serviceWorker.controller), {
+        once: true,
+      })
+      setTimeout(() => resolve(navigator.serviceWorker.controller), 3000)
+    })
+  } catch {
+    return null
+  }
+}
+
 interface Decoded {
   bytes: Bytes
   url: string
@@ -55,6 +93,52 @@ export class Library {
     return { library, manifest: JSON.parse(new TextDecoder().decode(json)) as Manifest }
   }
 
+  /** Objects registered with the streaming worker: id -> what it needs to decrypt them. */
+  private streams = new Map<string, Promise<Record<string, unknown>>>()
+  private listening = false
+
+  /**
+   * A URL the <audio> element can play while the track downloads, or null when streaming
+   * isn't available (play the result of track() instead). Only the 32-byte header is
+   * fetched here; the worker fetches and decrypts the rest as the element asks for it.
+   */
+  async stream(ref: ObjRef): Promise<string | null> {
+    const worker = await streamWorker
+    if (!worker) return null
+    if (!this.listening) {
+      this.listening = true
+      // the worker was restarted and lost its registrations: register again on request
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        const msg = e.data as { type?: string; id?: string }
+        const reg = msg?.type === 'need' && msg.id ? this.streams.get(msg.id) : undefined
+        if (!reg) return e.ports[0]?.postMessage(null)
+        // the registration goes back on the worker's own reply channel
+        reg.then((m) => e.ports[0]?.postMessage(m)).catch(() => e.ports[0]?.postMessage(null))
+      })
+    }
+    let reg = this.streams.get(ref.id)
+    if (!reg) {
+      const url = `${new URL(DATA_URL, location.href).href}/o/${ref.id}`
+      reg = fetch(url, { headers: { Range: `bytes=0-${HEADER_LEN - 1}` } })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          const h = parseHeader(new Uint8Array(await res.arrayBuffer()).subarray(0, HEADER_LEN))
+          const key = await objectKey(this.secret, h, INFO_OBJECT)
+          return { type: 'register', id: ref.id, url, mime: ref.mime, key, header: h.raw, chunkSize: h.chunkSize, plainLen: h.plainLen }
+        })
+      reg.catch(() => this.streams.delete(ref.id))
+      this.streams.set(ref.id, reg)
+    }
+    const message = await reg
+    await new Promise<void>((resolve, reject) => {
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => resolve()
+      setTimeout(() => reject(new Error('streaming worker did not answer')), 5000)
+      ;(navigator.serviceWorker.controller ?? worker).postMessage(message, [channel.port2])
+    })
+    return `/__stream/${ref.id}`
+  }
+
   /** Download progress listener per object id (the latest caller wins). */
   private progress = new Map<string, (fraction: number) => void>()
 
@@ -74,13 +158,7 @@ export class Library {
     return p
   }
 
-  // v1: the whole MP3 is fetched and decrypted before playback starts.
-  // TODO(streaming): replace with a service worker that answers <audio>
-  // Range requests by fetching only the needed encrypted chunks
-  // (crypto.ts chunkRange/decryptChunk) and decrypting them on the fly,
-  // so playback starts immediately and seeking works without the full
-  // download. The storage format is already chunked for this; no re-upload
-  // will be needed.
+  /** The whole track, downloaded and decrypted: for downloads, and for playback where streaming isn't available. */
   track(ref: ObjRef, keep: string[] = [], onProgress?: (fraction: number) => void): Promise<Decoded> {
     if (onProgress) this.progress.set(ref.id, onProgress)
     let p = this.audio.get(ref.id)

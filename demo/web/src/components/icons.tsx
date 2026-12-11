@@ -99,3 +99,21 @@ export const SetlistIcon = ({ className }: P) => (
     />
   </svg>
 )
+
+export const RepeatIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M4 4.5h7.5V3l2.5 2.25-2.5 2.25V6H4a1 1 0 0 0-1 1v1.5H1.5V7A2.5 2.5 0 0 1 4 4.5zM12 11.5H4.5V13L2 10.75 4.5 8.5V10H12a1 1 0 0 0 1-1V7.5h1.5V9a2.5 2.5 0 0 1-2.5 2.5z"
+      fill="currentColor"
+    />
+  </svg>
+)
+
+export const SearchIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M7 2a5 5 0 0 1 3.96 8.05l3.5 3.5-1.06 1.06-3.5-3.5A5 5 0 1 1 7 2zm0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"
+      fill="currentColor"
+    />
+  </svg>
+)

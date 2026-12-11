@@ -91,8 +91,6 @@ cd web && npm install && npm run dev
 
 The Vite dev server serves `.dev/remote` at `/__data` (with Range support), standing in for R2.
 
-To preview against the real library instead: `cd web && npm run dev:live`, then open `http://localhost:5173/<secret>` (`demos url` with localhost in place of the domain). The R2 CORS rule allows that origin; the port is fixed so it keeps matching.
-
 Tests:
 
 ```zsh
@@ -181,11 +179,14 @@ demos             # publish
 demos url         # share this
 ```
 
+## Streaming playback
+
+Tracks play while they download. A service worker (`web/sw/sw.ts`, built to `/sw.js`) answers the `<audio>` element's Range requests for `/__stream/<object id>`: it fetches only the encrypted 64 KiB chunks covering the range from R2 and decrypts them as they arrive, so playback starts at once and seeking jumps straight to the right chunks. The page derives each track's AES key and hands it to the worker (the library secret stays in the page); if the browser restarts the worker, it asks the page to register the track again. Where service workers aren't available or a stream fails, the player falls back to downloading and decrypting the whole track first, as before. Downloads always use the whole file.
+
 ## Moving to Windows / WSL later
 
 Paths are Unicode NFC-normalized, so the same files publish to the same identities on macOS and Linux. Copy `~/.config/demos/secret` (keep it 0600) and `credentials.toml`, point `library_root` at the WSL mount of the audio drive (e.g. `/mnt/d/demos`), and run `demos -n`. It should report everything unchanged. Changed mtimes cost one re-hash but no re-upload.
 
 ## Not done yet
 
-- **Streaming playback.** The player currently downloads and decrypts a whole MP3 before playing. The storage format is already chunked for streaming. A service worker will answer `<audio>` Range requests by fetching and decrypting only the chunks it needs, so playback starts at once and seeking doesn't wait for the full file. See the `TODO(streaming)` in `web/src/lib/library.ts`. No re-upload will be needed.
 - `.artist.toml` is reserved and has no fields yet.

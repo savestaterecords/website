@@ -4,6 +4,20 @@ import { playWindow, type QueueItem, type Track } from './lib/types'
 import { demoName, parseTitle } from './lib/title'
 
 const VOLUME_KEY = 'demos.volume'
+const REPEAT_KEY = 'demos.repeat'
+
+/** off: stop at the album's end; album: back to its first track; one: the current track again. */
+export type Repeat = 'off' | 'album' | 'one'
+const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'album', album: 'one', one: 'off' }
+
+function readRepeat(): Repeat {
+  try {
+    const v = localStorage.getItem(REPEAT_KEY)
+    return v === 'album' || v === 'one' ? v : 'off'
+  } catch {
+    return 'off'
+  }
+}
 
 function readVolume(): number {
   try {
@@ -48,6 +62,9 @@ export interface Player {
   time: number
   duration: number
   volume: number
+  repeat: Repeat
+  /** off -> album -> one -> off */
+  cycleRepeat: () => void
   playIndex: (i: number) => void
   /** Select a track without starting it; play starts it. */
   cue: (i: number) => void
@@ -77,6 +94,10 @@ export function usePlayer(
   const advancingRef = useRef(false)
   const cuedRef = useRef(false)
   const loadedIdRef = useRef<string | null>(null)
+  // whether the current track plays through the streaming worker
+  const streamedRef = useRef(false)
+  const loadingRef = useRef(false)
+  const playingRef = useRef(false)
   const [index, setIndex] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -85,6 +106,8 @@ export function usePlayer(
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolumeState] = useState(readVolume)
+  const [repeat, setRepeat] = useState<Repeat>(readRepeat)
+  const repeatRef = useRef(repeat)
 
   const current = index === null ? null : (queue[index] ?? null)
 
@@ -97,7 +120,11 @@ export function usePlayer(
     return audioRef.current
   }
 
-  function load(i: number, fromGesture: boolean, opts: { offset?: number; autoplay?: boolean } = {}) {
+  function load(
+    i: number,
+    fromGesture: boolean,
+    opts: { offset?: number; autoplay?: boolean; whole?: boolean } = {},
+  ) {
     if (!library || i < 0 || i >= queue.length) return
     const el = audio()
     let unlocking = false
@@ -120,6 +147,7 @@ export function usePlayer(
     indexRef.current = i
     setIndex(i)
     setLoading(true)
+    loadingRef.current = true
     setProgress(0)
     setError(false)
     setTime(0)
@@ -130,14 +158,19 @@ export function usePlayer(
     loadedIdRef.current = v.audio.id
     setDuration(win.length)
     setTime(opts.offset ?? 0)
-    library
-      .track(v.audio, [], (f) => request === requestRef.current && setProgress(f))
-      .then(({ url }) => {
+    // Stream it (the service worker decrypts chunks as the element asks for them); where that
+    // isn't available, or failed for this track, download and decrypt it whole first.
+    const whole = () => library.track(v.audio, [], (f) => request === requestRef.current && setProgress(f)).then((d) => d.url)
+    const source = opts.whole ? whole() : library.stream(v.audio).catch(() => null).then((url) => url ?? whole())
+    source
+      .then((url) => {
         if (request !== requestRef.current) return
+        streamedRef.current = url.startsWith('/__stream/')
         el.src = url
-        return new Promise<void>((resolve) => {
-          if (el.readyState >= 1) resolve()
-          else el.addEventListener('loadedmetadata', () => resolve(), { once: true })
+        return new Promise<void>((resolve, reject) => {
+          if (el.readyState >= 1) return resolve()
+          el.addEventListener('loadedmetadata', () => resolve(), { once: true })
+          el.addEventListener('error', () => reject(new Error('audio failed to load')), { once: true })
         })
       })
       .then(() => {
@@ -153,17 +186,32 @@ export function usePlayer(
       .then(() => {
         if (request !== requestRef.current) return
         setLoading(false)
-        // Warm the next track of the same album so auto-advance doesn't wait on a download.
+        loadingRef.current = false
+        // Warm the next track of the same album so auto-advance doesn't wait.
         const nextItem = queue[i + 1]
-        if (nextItem && nextItem.album === item.album) {
-          library.track(variant(nextItem.track).audio, [v.audio.id]).catch(() => {})
-        }
+        if (nextItem && nextItem.album === item.album) warm(variant(nextItem.track).audio, [v.audio.id])
       })
       .catch(() => {
         if (request !== requestRef.current) return
+        // a stream that failed gets one more try as a whole download
+        if (streamedRef.current) {
+          loadRef.current(i, false, { ...opts, whole: true })
+          return
+        }
         setLoading(false)
+        loadingRef.current = false
         setError(true)
       })
+  }
+
+  /** Get a track ready to start at once: registered for streaming, or else downloaded. */
+  function warm(ref: QueueItem['track']['audio'], keep: string[] = []) {
+    if (!library) return
+    library
+      .stream(ref)
+      .catch(() => null)
+      .then((url): unknown => url ?? library.track(ref, keep))
+      .catch(() => {})
   }
 
   const loadRef = useRef(load)
@@ -191,9 +239,15 @@ export function usePlayer(
     const advance = () => {
       if (advancingRef.current) return
       advancingRef.current = true
-      // Playback stays within one album/single: at its last track, stop.
+      // Playback stays within one album/single: at its last track, stop (or repeat).
       const i = indexRef.current
-      if (i !== null && i + 1 < queue.length && queue[i + 1].album === queue[i].album) loadRef.current(i + 1, false)
+      if (i === null) return el.pause()
+      if (repeatRef.current === 'one') {
+        el.currentTime = winRef.current.start
+        advancingRef.current = false
+        el.play().catch(() => {})
+      } else if (i + 1 < queue.length && queue[i + 1].album === queue[i].album) loadRef.current(i + 1, false)
+      else if (repeatRef.current === 'album') loadRef.current(albumStart(i), false)
       else el.pause()
     }
     const onTime = () => {
@@ -205,15 +259,33 @@ export function usePlayer(
       const w = winRef.current
       if (w.end === Infinity && Number.isFinite(el.duration)) setDuration(el.duration - w.start)
     }
-    const onPlay = () => setPlaying(true)
-    const onPause = () => setPlaying(false)
+    // The streaming worker can fail mid-track (e.g. the browser won't route media through
+    // it): pick up at the same spot from a whole download.
+    const onError = () => {
+      const i = indexRef.current
+      // (while loading, load() itself retries)
+      if (!streamedRef.current || loadingRef.current || i === null || !el.getAttribute('src')) return
+      streamedRef.current = false
+      const offset = Math.max(0, el.currentTime - winRef.current.start)
+      loadRef.current(i, false, { offset, autoplay: playingRef.current, whole: true })
+    }
+    const onPlay = () => {
+      playingRef.current = true
+      setPlaying(true)
+    }
+    const onPause = () => {
+      playingRef.current = false
+      setPlaying(false)
+    }
     const onEnded = advance
     el.addEventListener('timeupdate', onTime)
     el.addEventListener('durationchange', onDuration)
     el.addEventListener('play', onPlay)
     el.addEventListener('pause', onPause)
     el.addEventListener('ended', onEnded)
+    el.addEventListener('error', onError)
     return () => {
+      el.removeEventListener('error', onError)
       el.removeEventListener('timeupdate', onTime)
       el.removeEventListener('durationchange', onDuration)
       el.removeEventListener('play', onPlay)
@@ -231,8 +303,8 @@ export function usePlayer(
     setIndex(i)
     setTime(0)
     setDuration(playWindow(variant(item.track)).length)
-    // fetch and decrypt it now, so pressing play starts at once (it still never autoplays)
-    library?.track(variant(item.track).audio, []).catch(() => {})
+    // get it ready now, so pressing play starts at once (it still never autoplays)
+    warm(variant(item.track).audio)
   }
 
   function toggle() {
@@ -254,8 +326,29 @@ export function usePlayer(
     else el.pause()
   }
 
+  /** First queue index of the album that index i belongs to. */
+  function albumStart(i: number): number {
+    let s = i
+    while (s > 0 && queue[s - 1].album === queue[i].album) s--
+    return s
+  }
+
   function next() {
-    if (index !== null && index + 1 < queue.length) load(index + 1, true)
+    if (index === null) return
+    const sameAlbum = index + 1 < queue.length && queue[index + 1].album === queue[index].album
+    if (!sameAlbum && repeat === 'album') load(albumStart(index), true)
+    else if (index + 1 < queue.length) load(index + 1, true)
+  }
+
+  function cycleRepeat() {
+    const v = REPEAT_NEXT[repeat]
+    repeatRef.current = v
+    setRepeat(v)
+    try {
+      localStorage.setItem(REPEAT_KEY, v)
+    } catch {
+      /* storage unavailable */
+    }
   }
 
   function prev() {
@@ -302,7 +395,22 @@ export function usePlayer(
       : null
   }, [current, artUrl])
 
-  const actions = { toggle, next, prev }
+  // Lock screen scrubber: position and length within the played window (trimmed silence excluded).
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    const ms = navigator.mediaSession
+    ms.playbackState = current ? (playing ? 'playing' : 'paused') : 'none'
+    if (!current || !(duration > 0) || !ms.setPositionState) return
+    try {
+      ms.setPositionState({ duration, position: Math.min(Math.max(0, time), duration), playbackRate: 1 })
+    } catch {
+      /* some browsers reject a position update mid-change */
+    }
+    // whole seconds are enough here and keep this from running on every timeupdate
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, playing, duration, Math.floor(time)])
+
+  const actions = { toggle, next, prev, seek, time: () => audio().currentTime - winRef.current.start }
   const actionsRef = useRef(actions)
   useEffect(() => {
     actionsRef.current = actions
@@ -314,6 +422,16 @@ export function usePlayer(
     ms.setActionHandler('pause', () => actionsRef.current.toggle())
     ms.setActionHandler('nexttrack', () => actionsRef.current.next())
     ms.setActionHandler('previoustrack', () => actionsRef.current.prev())
+    const trySet = (action: MediaSessionAction, handler: MediaSessionActionHandler) => {
+      try {
+        ms.setActionHandler(action, handler)
+      } catch {
+        /* action not supported by this browser */
+      }
+    }
+    trySet('seekto', (d) => d.seekTime != null && actionsRef.current.seek(d.seekTime))
+    trySet('seekforward', (d) => actionsRef.current.seek(actionsRef.current.time() + (d.seekOffset ?? 10)))
+    trySet('seekbackward', (d) => actionsRef.current.seek(Math.max(0, actionsRef.current.time() - (d.seekOffset ?? 10))))
   }, [])
 
   return {
@@ -325,6 +443,8 @@ export function usePlayer(
     time,
     duration,
     volume,
+    repeat,
+    cycleRepeat,
     playIndex: (i) => load(i, true),
     cue,
     toggle,

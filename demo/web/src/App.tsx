@@ -34,6 +34,7 @@ export default function App() {
   const [focusIndex, setFocusIndex] = useState<number | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('library')
+  const [query, setQuery] = useState('')
   // each tab keeps its own scroll position in the shared main area
   const mainRef = useRef<HTMLElement>(null)
   const scrolls = useRef(new Map<Tab, number>())
@@ -179,6 +180,12 @@ export default function App() {
         disabled={status.kind !== 'ready' || queue.length === 0}
         tab={tab}
         onTab={switchTab}
+        query={query}
+        onQuery={(q) => {
+          setQuery(q)
+          // results show in the library
+          if (q && tab !== 'library') switchTab('library')
+        }}
       />
       <main className="app-main" ref={mainRef}>
         {tab === 'now-playing' && (
@@ -213,6 +220,7 @@ export default function App() {
               vocalsOn={vocalsOn}
               onToggleVocals={toggleVocals}
               onOpenChange={setOpenKey}
+              query={query}
             />
           </div>
         )}
@@ -228,7 +236,7 @@ export default function App() {
           </div>
         ) : null}
       </main>
-      {status.kind === 'ready' && queue.length > 0 && (
+      {tab !== 'now-playing' && status.kind === 'ready' && queue.length > 0 && (
         <StatusBar queue={queue} openKey={openKey} currentIndex={player.current?.index ?? null} />
       )}
     </div>
