@@ -183,6 +183,14 @@ demos url         # share this
 
 Tracks play while they download. A service worker (`web/sw/sw.ts`, built to `/sw.js`) answers the `<audio>` element's Range requests for `/__stream/<object id>`: it fetches only the encrypted 64 KiB chunks covering the range from R2 and decrypts them as they arrive, so playback starts at once and seeking jumps straight to the right chunks. The page derives each track's AES key and hands it to the worker (the library secret stays in the page); if the browser restarts the worker, it asks the page to register the track again. Where service workers aren't available or a stream fails, the player falls back to downloading and decrypting the whole track first, as before. Downloads always use the whole file.
 
+## Video tab
+
+A large YouTube player (privacy-enhanced embed, never autoplays, so plays count as views) with the label's playlists under it (`PLAYLISTS` in `web/src/lib/youtube.ts`), read through the YouTube Data API so new uploads show up on their own. The player opens on the current track's music video when the lyrics site has one (its `PV`). Starting a video pauses the demo audio and vice versa, over `postMessage`; no YouTube script runs on the page. Requests to YouTube send only the site's origin as referrer, never the share link.
+
+Work-in-progress cuts: put a `wip.txt` at the library root (`K:\Demos_Export\wip.txt`), one YouTube link per line (blank lines and `#` comments are skipped). `demos` publishes it encrypted in the manifest, so the links never appear in the site's public code. With the share link, the Video tab shows a WIP button first, listing those videos (titles and thumbnails come from YouTube, unlisted ones included). Without a `wip.txt`, a publish keeps the list already on the site; an empty `wip.txt` clears it.
+
+The API key (`VITE_YOUTUBE_KEY` in `web/.env.production` and `.env.development`) belongs to the Google Cloud project `savestate-fm` and is restricted to `https://*.savestate.fm/*` and `http://localhost:5173/*` referrers and to the YouTube Data API, so it is safe to commit.
+
 ## Moving to Windows / WSL later
 
 Paths are Unicode NFC-normalized, so the same files publish to the same identities on macOS and Linux. Copy `~/.config/demos/secret` (keep it 0600) and `credentials.toml`, point `library_root` at the WSL mount of the audio drive (e.g. `/mnt/d/demos`), and run `demos -n`. It should report everything unchanged. Changed mtimes cost one re-hash but no re-upload.

@@ -117,3 +117,9 @@ export const SearchIcon = ({ className }: P) => (
     />
   </svg>
 )
+
+export const VideoIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M1.5 3.5h13v9h-13zM6.5 5.75v4.5L10.5 8z" fill="currentColor" fillRule="evenodd" />
+  </svg>
+)

@@ -69,6 +69,8 @@ export interface Player {
   /** Select a track without starting it; play starts it. */
   cue: (i: number) => void
   toggle: () => void
+  /** Pause if playing (e.g. when a video starts). */
+  pause: () => void
   next: () => void
   prev: () => void
   seek: (t: number) => void
@@ -448,6 +450,7 @@ export function usePlayer(
     playIndex: (i) => load(i, true),
     cue,
     toggle,
+    pause: () => audio().pause(),
     next,
     prev,
     seek,

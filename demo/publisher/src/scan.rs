@@ -55,6 +55,8 @@ pub struct LocalTrack {
 pub struct Local {
     pub albums: BTreeMap<AlbumKey, LocalAlbum>,
     pub tracks: BTreeMap<String, LocalTrack>,
+    /// wip.txt at the library root, if present: one video link per line.
+    pub wip: Option<Vec<String>>,
 }
 
 pub fn nfc(s: &str) -> String {
@@ -152,6 +154,17 @@ fn find_art(dir: &Path) -> Result<Option<LocalArt>> {
     Ok(None)
 }
 
+/// wip.txt: one link per line; blank lines and lines starting with # are skipped.
+fn read_wip(path: &Path) -> Result<Option<Vec<String>>> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    Ok(Some(
+        text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect(),
+    ))
+}
+
 pub fn scan(root: &Path) -> Result<Local> {
     // An unmounted drive must never look like an empty library.
     if !root.is_dir() {
@@ -162,7 +175,7 @@ pub fn scan(root: &Path) -> Result<Local> {
     }
     fs::read_dir(root).with_context(|| format!("library root {} is not readable", root.display()))?;
 
-    let mut lib = Local::default();
+    let mut lib = Local { wip: read_wip(&root.join("wip.txt"))?, ..Local::default() };
 
     for (name, path, is_dir) in list_dir(root)? {
         if !is_dir {

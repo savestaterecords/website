@@ -91,11 +91,14 @@ pub struct Artist {
 pub struct Manifest {
     pub version: u32,
     pub artists: Vec<Artist>,
+    /// Work-in-progress video links (unlisted YouTube cuts) from the library's wip.txt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wip: Vec<String>,
 }
 
 impl Default for Manifest {
     fn default() -> Self {
-        Manifest { version: MANIFEST_VERSION, artists: Vec::new() }
+        Manifest { version: MANIFEST_VERSION, artists: Vec::new(), wip: Vec::new() }
     }
 }
 
@@ -114,11 +117,12 @@ pub struct AlbumInfo {
 pub struct State {
     pub albums: BTreeMap<AlbumKey, AlbumInfo>,
     pub tracks: BTreeMap<String, (AlbumKey, Track)>,
+    pub wip: Vec<String>,
 }
 
 impl Manifest {
     pub fn to_state(&self) -> State {
-        let mut st = State::default();
+        let mut st = State { wip: self.wip.clone(), ..State::default() };
         for artist in &self.artists {
             for album in &artist.albums {
                 let key = AlbumKey { artist: artist.dir.clone(), album: album.dir.clone() };
@@ -240,7 +244,7 @@ impl State {
                 .then_with(|| a.dir.cmp(&b.dir))
         });
 
-        Manifest { version: MANIFEST_VERSION, artists }
+        Manifest { version: MANIFEST_VERSION, artists, wip: self.wip.clone() }
     }
 }
 

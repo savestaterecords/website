@@ -7,6 +7,8 @@ declare module 'virtual:lyrics' {
       head: {
         title: Text
         private?: boolean
+        /** music video link, e.g. "youtu.be/ZLK5u2HR7ww" */
+        PV?: string | null
         composition?: { lyrics?: People; music?: People; production?: People }
       }
       body:

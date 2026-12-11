@@ -5,6 +5,7 @@ import { buildId3, downloadName } from './lib/id3'
 import { demoName, parseTitle } from './lib/title'
 import StatusBar from './components/StatusBar'
 import NowPlaying from './components/NowPlaying'
+import VideoTab from './components/VideoTab'
 import type { Tab } from './components/Toolbar'
 import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
@@ -35,6 +36,9 @@ export default function App() {
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('library')
   const [query, setQuery] = useState('')
+  const [videoSeen, setVideoSeen] = useState(false)
+  const [wip, setWip] = useState<string[]>([])
+  if (tab === 'video' && !videoSeen) setVideoSeen(true)
   // each tab keeps its own scroll position in the shared main area
   const mainRef = useRef<HTMLElement>(null)
   const scrolls = useRef(new Map<Tab, number>())
@@ -71,6 +75,7 @@ export default function App() {
         const focus = wanted ? q.findIndex((it) => idMap.get(it.track.path) === wanted) : -1
         setLibrary(library)
         setQueue(q)
+        setWip(manifest.wip ?? [])
         setIds(idMap)
         setFocusIndex(focus >= 0 ? focus : null)
         // a shared track link opens on Now Playing with that track cued (paused)
@@ -108,6 +113,7 @@ export default function App() {
   }
 
   const player = usePlayer(library, queue, artUrls, variant)
+  const pauseAudio = () => player.pause()
 
   // A direct link cues its track: highlighted and ready, starts on play.
   const cue = player.cue
@@ -197,6 +203,17 @@ export default function App() {
             variant={variant}
             onPlay={player.playIndex}
           />
+        )}
+        {/* mounted on first visit, then kept so a playing video carries on across tabs */}
+        {videoSeen && (
+          <div hidden={tab !== 'video'}>
+            <VideoTab
+              current={player.current}
+              audioPlaying={player.playing}
+              onVideoPlay={pauseAudio}
+              wip={status.kind === 'ready' ? wip : null}
+            />
+          </div>
         )}
         {tab === 'setlists' && (
           <div className="notice">

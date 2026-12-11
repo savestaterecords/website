@@ -41,6 +41,8 @@ export interface Artist {
 export interface Manifest {
   version: number
   artists: Artist[]
+  /** work-in-progress video links (unlisted YouTube cuts), from the library's wip.txt */
+  wip?: string[]
 }
 
 /** Where playback starts/stops inside the file, and the resulting length. */

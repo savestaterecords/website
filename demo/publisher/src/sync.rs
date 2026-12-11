@@ -318,6 +318,11 @@ pub fn execute(prep: &Prepared, ctx: &mut Ctx) -> Result<Outcome> {
     let mut uploaded = 0;
     let mut st = remote.to_state();
 
+    // wip.txt replaces the site's list; without one, the site's list stays
+    if let Some(wip) = &local.wip {
+        st.wip = wip.clone();
+    }
+
     // tracks
     for path in &plan.delete {
         st.tracks.remove(path);
@@ -798,6 +803,23 @@ mod tests {
         assert!(a.tracks.iter().all(|t| t.path.starts_with("XROSZ/_Revenged Ten Times/")));
         assert_eq!(e.stored_objects(), ids, "nothing uploaded or removed");
         assert!(move_tracks(&e.secret, &e.remote, &[("XROSZ/nope".into(), "XROSZ/x".into())]).is_err());
+        e.assert_consistent();
+    }
+
+    #[test]
+    fn wip_list_comes_from_wip_txt() {
+        let e = Env::new();
+        e.write("XROSZ/Album/01-a.wav", b"a");
+        e.write("wip.txt", b"# rough cuts\nyoutu.be/AAAAAAAAAAA\n\n  https://youtu.be/BBBBBBBBBBB  \n");
+        e.run(Mode::Publish);
+        assert_eq!(e.manifest().wip, vec!["youtu.be/AAAAAAAAAAA", "https://youtu.be/BBBBBBBBBBB"]);
+        // without the file the list stays; an emptied file clears it
+        e.remove("wip.txt");
+        e.run(Mode::Publish);
+        assert_eq!(e.manifest().wip.len(), 2);
+        e.write("wip.txt", b"");
+        e.run(Mode::Publish);
+        assert!(e.manifest().wip.is_empty());
         e.assert_consistent();
     }
 

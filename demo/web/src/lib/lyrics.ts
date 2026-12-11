@@ -62,3 +62,10 @@ export function toBlocks(mod: LyricModule): LyricBlock[] {
   if ('blocks' in body) return body.blocks.map((b) => ({ kind: b.type, text: pick(b.text) }))
   return [{ kind: 'lyrics', text: pick(body.lyrics) }]
 }
+
+/** The music video link the lyrics site has for a track (its `PV`), or null. */
+export async function trackVideoLink(artist: string, album: string, title: string): Promise<string | null> {
+  const entry = findLyric(artist, album, title)
+  if (!entry) return null
+  return (await entry.load()).default.head.PV ?? null
+}

@@ -6,6 +6,7 @@ import {
   NextIcon,
   NowPlayingIcon,
   SetlistIcon,
+  VideoIcon,
   PauseIcon,
   PlayIcon,
   PrevIcon,
@@ -18,11 +19,12 @@ import Mark from "./Mark";
 import { parseTitle } from "../lib/title";
 import { Name } from "./Name";
 
-export type Tab = "library" | "now-playing" | "setlists";
+export type Tab = "library" | "now-playing" | "video" | "setlists";
 
 const TABS: { id: Tab; label: string; Icon: typeof LibraryIcon }[] = [
   { id: "library", label: "Library", Icon: LibraryIcon },
   { id: "now-playing", label: "Now Playing", Icon: NowPlayingIcon },
+  { id: "video", label: "Video", Icon: VideoIcon },
   { id: "setlists", label: "Setlists", Icon: SetlistIcon },
 ];
 
