@@ -72,6 +72,8 @@ export default function App() {
         setQueue(q)
         setIds(idMap)
         setFocusIndex(focus >= 0 ? focus : null)
+        // a shared track link opens on Now Playing with that track cued (paused)
+        if (focus >= 0) setTab('now-playing')
         setStatus({ kind: 'ready' })
         // Artwork is small; decrypt it all up front.
         const refs = manifest.artists.flatMap((a) => a.albums.flatMap((al) => (al.art ? [al.art] : [])))

@@ -231,6 +231,8 @@ export function usePlayer(
     setIndex(i)
     setTime(0)
     setDuration(playWindow(variant(item.track)).length)
+    // fetch and decrypt it now, so pressing play starts at once (it still never autoplays)
+    library?.track(variant(item.track).audio, []).catch(() => {})
   }
 
   function toggle() {
