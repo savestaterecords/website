@@ -9,7 +9,7 @@ import { Name } from './Name'
 import { withSlots } from '../lib/slots'
 import { matches, terms } from '../lib/search'
 import { albumKey } from '../lib/status'
-import { CheckIcon, DownloadIcon, LinkIcon, PlayIcon, SpeakerIcon } from './icons'
+import { CheckIcon, DownloadIcon, LinkIcon, PlayIcon, SpeakerIcon, VideoIcon } from './icons'
 
 interface Props {
   queue: QueueItem[]
@@ -30,6 +30,9 @@ interface Props {
   onOpenChange: (key: string | null) => void
   /** search text: only albums with a matching track are shown */
   query: string
+  /** the track's music video id, if it has one */
+  videoFor: (item: QueueItem) => string | null
+  onVideo: (id: string) => void
 }
 
 interface Group {
@@ -71,6 +74,8 @@ export default function AlbumGrid({
   onToggleVocals,
   onOpenChange,
   query,
+  videoFor,
+  onVideo,
 }: Props) {
   const words = terms(query)
   // Searching: albums with at least one matching track; `hits` marks those tracks, but only
@@ -232,6 +237,7 @@ export default function AlbumGrid({
                     if ('slot' in item) {
                       return (
                         <li key={`slot-${item.slot}`} className="ptrack ptrack-slot">
+                          <span className="ptrack-video" />
                           <span className="ptrack-num">{item.slot}</span>
                           {item.name && <Name className="ptrack-title" raw={item.name} />}
                         </li>
@@ -240,12 +246,27 @@ export default function AlbumGrid({
                     const isCurrent = item.index === currentIndex
                     const busy = downloading.has(item.track.path)
                     const { title, tags, demo } = parseTitle(item.track.title)
+                    const video = videoFor(item)
                     return (
                       <li
                         key={item.track.path}
                         className={`ptrack${isCurrent ? ' ptrack-current' : ''}${item.index === focusIndex ? ' ptrack-focus' : ''}${hits.has(item.index) ? ' ptrack-hit' : ''}`}
                         onClick={() => onPlay(item.index)}
                       >
+                        <span className="ptrack-video">
+                          {video && (
+                            <button
+                              aria-label={`Watch the ${title} video`}
+                              title="Watch the video"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onVideo(video)
+                              }}
+                            >
+                              <VideoIcon />
+                            </button>
+                          )}
+                        </span>
                         <span className="ptrack-num">
                           {isCurrent ? (
                             <SpeakerIcon className={playing ? '' : 'state-paused'} />

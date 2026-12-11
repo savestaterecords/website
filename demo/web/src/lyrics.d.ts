@@ -20,6 +20,8 @@ declare module 'virtual:lyrics' {
     artist: string
     release: string
     file: string
+    /** the lyric's PV (music video link), read at build time */
+    pv?: string
     load: () => Promise<LyricModule>
   }
   const entries: LyricEntry[]

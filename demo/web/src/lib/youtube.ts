@@ -115,6 +115,7 @@ export function videoId(link: string | null | undefined): string | null {
   return m ? m[1] : /^[\w-]{11}$/.test(link.trim()) ? link.trim() : null
 }
 
+/** Never autoplays: YouTube only counts a view when the viewer presses play. */
 export function embedUrl(id: string): string {
   const q = new URLSearchParams({ enablejsapi: '1', rel: '0', playsinline: '1', origin: location.origin })
   return `${EMBED_ORIGIN}/embed/${id}?${q}`

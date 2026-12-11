@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { trackVideoLink } from '../lib/lyrics'
-import { demoName, parseTitle } from '../lib/title'
+import { videoFor } from '../lib/videos'
+import { parseTitle } from '../lib/title'
 import type { QueueItem } from '../lib/types'
 import { VideoIcon } from './icons'
 import {
@@ -22,6 +22,8 @@ interface Props {
   onVideoPlay: () => void
   /** work-in-progress links from the library (null: library not unlocked, so no WIP button) */
   wip: string[] | null
+  /** a video to show, paused (from the library's video icons); n changes with every request */
+  request: { id: string; n: number } | null
 }
 
 /**
@@ -31,13 +33,13 @@ interface Props {
  * The player starts on the current track's music video (from the lyrics site) when it has one;
  * otherwise it shows the no-video graphic until a video is picked.
  */
-export default function VideoTab({ current, audioPlaying, onVideoPlay, wip }: Props) {
+export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, request }: Props) {
   const [lists, setLists] = useState<Playlist[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [group, setGroup] = useState<string | null>(null)
   // a pick holds until the track changes; then that track's own video (if any) takes over
   const [picked, setPicked] = useState<{ id: string; path: string | null } | null>(null)
-  const [trackVideo, setTrackVideo] = useState<{ path: string; id: string | null } | null>(null)
+  const [handled, setHandled] = useState(0)
   const frameRef = useRef<HTMLIFrameElement>(null)
   const onPlayRef = useRef(onVideoPlay)
   useEffect(() => {
@@ -71,31 +73,26 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip }: Pr
     }
   }, [])
 
-  // the current track's music video, from the lyrics site
-  useEffect(() => {
-    if (!current) return
-    let live = true
-    const path = current.track.path
-    trackVideoLink(current.artist.name, demoName(current.album.title).name, parseTitle(current.track.title).title)
-      .then((link) => live && setTrackVideo({ path, id: videoId(link) }))
-      .catch(() => live && setTrackVideo({ path, id: null }))
-    return () => {
-      live = false
-    }
-  }, [current])
 
-  const forTrack = current && trackVideo?.path === current.track.path ? trackVideo.id : null
-  // WIP first, and only for someone with the share link
+  const forTrack = current ? videoFor(current, lists) : null
+  // WIP last, and only for someone with the share link
   const groups: Playlist[] | null = lists
     ? [
+        ...lists,
         ...(wip
           ? [{ id: 'wip', label: 'WIP', title: 'Work in progress', videos: wipVideos?.key === wipKey ? wipVideos.videos : [] }]
           : []),
-        ...lists,
       ]
     : null
   const all = groups?.flatMap((l) => l.videos) ?? []
   const path = current?.track.path ?? null
+  // a video icon in the library was clicked: show that video, ready but paused (a start from
+  // YouTube's own play button counts as a view; an autoplayed one doesn't)
+  if (request && request.n !== handled) {
+    setHandled(request.n)
+    setPicked({ id: request.id, path })
+    setGroup(null)
+  }
   // nothing on show until a video is picked, unless the current track has its own
   const shown = (picked && (picked.path === path || !forTrack) ? picked.id : null) ?? forTrack ?? null
   const info = all.find((v) => v.id === shown)
@@ -129,7 +126,7 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip }: Pr
       : ['', '']
 
   // the open playlist: the one picked, else the one holding the video on show, else the first
-  const buttons = [...(wip ? [{ id: 'wip', label: 'WIP' }] : []), ...PLAYLISTS]
+  const buttons = [...PLAYLISTS, ...(wip ? [{ id: 'wip', label: 'WIP' }] : [])]
   const holding = groups?.find((l) => l.videos.some((v) => v.id === shown))?.id
   const openId = group ?? holding ?? buttons[0].id
   const open = groups?.find((l) => l.id === openId)

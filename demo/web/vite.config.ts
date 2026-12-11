@@ -88,7 +88,9 @@ function lyrics(): Plugin {
         .map(([artist, release, file]) => {
           const abs = path.join(LYRICS, artist, release, file)
           this.addWatchFile(abs)
-          const meta = JSON.stringify({ artist, release, file: file.replace(/\.ts$/, '') })
+          // the music video link, read here so the library can show a video icon without loading the lyric
+          const pv = /\bPV\s*:\s*["'`]([^"'`]*)["'`]/.exec(fs.readFileSync(abs, 'utf8'))?.[1] || undefined
+          const meta = JSON.stringify({ artist, release, file: file.replace(/\.ts$/, ''), pv })
           return `  { ...${meta}, load: () => import(${JSON.stringify(abs)}) },`
         })
       return `export default [\n${entries.join('\n')}\n]\n`

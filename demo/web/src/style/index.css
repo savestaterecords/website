@@ -720,7 +720,7 @@ input[type="range"]::-moz-range-thumb {
 .ptrack {
   break-inside: avoid;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto auto 26px 26px;
+  grid-template-columns: 16px 22px minmax(0, 1fr) auto auto 26px 26px;
   align-items: center;
   column-gap: 8px;
   height: 26px;
@@ -753,6 +753,24 @@ input[type="range"]::-moz-range-thumb {
 .ptrack-num svg {
   width: 12px;
   height: 12px;
+}
+
+/* the track has a music video: a small button to watch it (the column is kept either way) */
+.ptrack-video button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: hsl(0 0% 100% / 0.5);
+}
+
+.ptrack-video button:hover {
+  color: var(--text);
+}
+
+.ptrack-video svg {
+  width: 13px;
+  height: 13px;
 }
 
 .ptrack-focus {

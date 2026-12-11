@@ -64,8 +64,6 @@ export function toBlocks(mod: LyricModule): LyricBlock[] {
 }
 
 /** The music video link the lyrics site has for a track (its `PV`), or null. */
-export async function trackVideoLink(artist: string, album: string, title: string): Promise<string | null> {
-  const entry = findLyric(artist, album, title)
-  if (!entry) return null
-  return (await entry.load()).default.head.PV ?? null
+export function trackVideoLink(artist: string, album: string, title: string): string | null {
+  return findLyric(artist, album, title)?.pv || null
 }

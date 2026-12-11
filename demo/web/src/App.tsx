@@ -6,6 +6,8 @@ import { demoName, parseTitle } from './lib/title'
 import StatusBar from './components/StatusBar'
 import NowPlaying from './components/NowPlaying'
 import VideoTab from './components/VideoTab'
+import { playlists, type Playlist } from './lib/youtube'
+import { videoFor } from './lib/videos'
 import type { Tab } from './components/Toolbar'
 import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
@@ -38,6 +40,12 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [videoSeen, setVideoSeen] = useState(false)
   const [wip, setWip] = useState<string[]>([])
+  // YouTube playlists, for the library's video icons (the Video tab shares the same fetch)
+  const [ytLists, setYtLists] = useState<Playlist[] | null>(null)
+  useEffect(() => {
+    playlists().then(setYtLists, () => {})
+  }, [])
+  const [videoRequest, setVideoRequest] = useState<{ id: string; n: number } | null>(null)
   if (tab === 'video' && !videoSeen) setVideoSeen(true)
   // each tab keeps its own scroll position in the shared main area
   const mainRef = useRef<HTMLElement>(null)
@@ -114,6 +122,11 @@ export default function App() {
 
   const player = usePlayer(library, queue, artUrls, variant)
   const pauseAudio = () => player.pause()
+  function openVideo(id: string) {
+    player.pause()
+    setVideoRequest((r) => ({ id, n: (r?.n ?? 0) + 1 }))
+    switchTab('video')
+  }
 
   // A direct link cues its track: highlighted and ready, starts on play.
   const cue = player.cue
@@ -212,6 +225,7 @@ export default function App() {
               audioPlaying={player.playing}
               onVideoPlay={pauseAudio}
               wip={status.kind === 'ready' ? wip : null}
+              request={videoRequest}
             />
           </div>
         )}
@@ -238,6 +252,8 @@ export default function App() {
               onToggleVocals={toggleVocals}
               onOpenChange={setOpenKey}
               query={query}
+              videoFor={(item) => videoFor(item, ytLists)}
+              onVideo={openVideo}
             />
           </div>
         )}
