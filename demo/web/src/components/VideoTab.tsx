@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { videoFor } from '../lib/videos'
 import { parseTitle } from '../lib/title'
 import type { QueueItem } from '../lib/types'
-import { VideoIcon } from './icons'
+import { VideoPlaceholderIcon } from './icons'
 import {
   EMBED_ORIGIN,
   PLAYLISTS,
@@ -41,6 +41,7 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, requ
   const [picked, setPicked] = useState<{ id: string; path: string | null } | null>(null)
   const [handled, setHandled] = useState(0)
   const frameRef = useRef<HTMLIFrameElement>(null)
+  const stripRef = useRef<HTMLOListElement>(null)
   const onPlayRef = useRef(onVideoPlay)
   useEffect(() => {
     onPlayRef.current = onVideoPlay
@@ -119,6 +120,19 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, requ
 
   // a track's video that isn't in the playlists (yet): caption it with the track
   // a track's video that isn't in the playlists (yet): caption it with the track
+  // a mouse wheel (up/down) scrolls the row sideways; trackpads already scroll it directly
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || strip.scrollWidth <= strip.clientWidth) return
+      e.preventDefault()
+      strip.scrollLeft += e.deltaY
+    }
+    strip.addEventListener('wheel', onWheel, { passive: false })
+    return () => strip.removeEventListener('wheel', onWheel)
+  })
+
   const [main, sub] = info
     ? splitTitle(info.title)
     : current && shown && shown === forTrack
@@ -148,7 +162,7 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, requ
           />
         ) : (
           <div className="art-placeholder video-placeholder">
-            <VideoIcon />
+            <VideoPlaceholderIcon />
           </div>
         )}
       </div>
@@ -177,7 +191,7 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, requ
       </div>
 
       {/* one playlist at a time, scrolling sideways; the page itself never scrolls */}
-      <ol className="vt-strip" key={openId}>
+      <ol className="vt-strip" key={openId} ref={stripRef}>
         {(open?.videos ?? []).map((v) => {
           const [t] = splitTitle(v.title)
           return (
@@ -192,7 +206,7 @@ export default function VideoTab({ current, audioPlaying, onVideoPlay, wip, requ
         {open && open.videos.length === 0 && (
           <li className="vt-strip-empty">
             <div className="art-placeholder video-placeholder">
-              <VideoIcon />
+              <VideoPlaceholderIcon />
             </div>
           </li>
         )}

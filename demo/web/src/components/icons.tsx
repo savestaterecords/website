@@ -123,3 +123,16 @@ export const VideoIcon = ({ className }: P) => (
     <path d="M1.5 3.5h13v9h-13zM6.5 5.75v4.5L10.5 8z" fill="currentColor" fillRule="evenodd" />
   </svg>
 )
+
+/** The no-video graphic: a screen with a play mark cut out, every corner softened. */
+export const VideoPlaceholderIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 16 16" aria-hidden="true">
+    <defs>
+      <mask id="video-placeholder-cut">
+        <rect x="0" y="0" width="16" height="16" fill="#fff" />
+        <path d="M6.9 6.1v3.8L9.9 8z" fill="#000" stroke="#000" strokeWidth="1.1" strokeLinejoin="round" />
+      </mask>
+    </defs>
+    <rect x="1.5" y="3.5" width="13" height="9" rx="2.2" fill="currentColor" mask="url(#video-placeholder-cut)" />
+  </svg>
+)

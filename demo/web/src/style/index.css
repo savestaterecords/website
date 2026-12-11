@@ -1222,6 +1222,44 @@ button.np-row-now:hover {
   height: auto;
 }
 
+/* Windows: scrollbars are always drawn, square and light. Make them thin, rounded and dark:
+   faint at rest, brighter while the pointer is over the area (macOS keeps its own overlay
+   scrollbars, which this doesn't touch). */
+.os-windows * {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.os-windows ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+.os-windows ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-clip: padding-box;
+  background-color: hsl(0 0% 100% / 0.12);
+}
+
+.os-windows *:hover::-webkit-scrollbar-thumb {
+  background-color: hsl(0 0% 100% / 0.25);
+}
+
+.os-windows ::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(0 0% 100% / 0.4);
+}
+
+.os-windows ::-webkit-scrollbar-corner,
+.os-windows ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.os-windows .np-lyrics {
+  scrollbar-width: none;
+}
+
 .vt-caption,
 .vt-groups,
 .vt-strip {
@@ -1306,7 +1344,6 @@ button.np-row-now:hover {
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .vt-card {
@@ -1331,9 +1368,14 @@ button.np-row-now:hover {
   opacity: 0.85;
 }
 
+/* the video on show: a quiet ring, and its title stays bright while the others dim */
 .vt-card-on img {
-  outline: 2px solid hsl(0 0% 100% / 0.85);
-  outline-offset: 2px;
+  outline: 1px solid hsl(0 0% 100% / 0.3);
+  outline-offset: 3px;
+}
+
+.vt-strip:has(.vt-card-on) .vt-card:not(.vt-card-on) .vt-card-title {
+  color: hsl(0 0% 100% / 0.6);
 }
 
 .vt-card-title {

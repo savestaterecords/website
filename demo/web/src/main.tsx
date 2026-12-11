@@ -20,6 +20,10 @@ import '@fontsource/ibm-plex-mono/500.css'
 import './style/index.css'
 import App from './App'
 
+// Windows draws scrollbars all the time; index.css restyles them under this class.
+const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.userAgent
+if (/windows/i.test(platform)) document.documentElement.classList.add('os-windows')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
