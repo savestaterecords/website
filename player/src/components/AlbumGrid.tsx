@@ -18,7 +18,8 @@ interface Props {
   playing: boolean
   downloading: Set<string>
   onPlay: (index: number) => void
-  onDownload: (item: QueueItem) => void
+  /** null: no downloads on this site (the column stays, empty) */
+  onDownload: ((item: QueueItem) => void) | null
   /** track opened by a direct link: its album starts open, the row is highlighted */
   focusIndex: number | null
   trackUrl: (item: QueueItem) => string
@@ -309,17 +310,21 @@ export default function AlbumGrid({
                         >
                           {copied === item.track.path ? <CheckIcon /> : <LinkIcon />}
                         </button>
-                        <button
-                          className={`dl-btn${busy ? ' dl-busy' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onDownload(item)
-                          }}
-                          disabled={busy}
-                          aria-label={`Download ${title}`}
-                        >
-                          <DownloadIcon />
-                        </button>
+                        {onDownload ? (
+                          <button
+                            className={`dl-btn${busy ? ' dl-busy' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onDownload(item)
+                            }}
+                            disabled={busy}
+                            aria-label={`Download ${title}`}
+                          >
+                            <DownloadIcon />
+                          </button>
+                        ) : (
+                          <span />
+                        )}
                       </li>
                     )
                   })}

@@ -18,6 +18,7 @@ import { trackIds } from './lib/trackId'
 type Status = { kind: 'nolink' } | { kind: 'loading' } | { kind: 'error'; badLink: boolean } | { kind: 'ready' }
 
 export default function App({ site }: { site: Site }) {
+  const { profile } = site
   // what the address opens (demo: the library secret); the site decides how addresses work
   const [key, setKey] = useState(() => site.read().open)
   const [status, setStatus] = useState<Status>(() => (key ? { kind: 'loading' } : { kind: 'nolink' }))
@@ -191,6 +192,7 @@ export default function App({ site }: { site: Site }) {
         disabled={status.kind !== 'ready' || queue.length === 0}
         tab={tab}
         onTab={switchTab}
+        setlists={profile.setlists}
         query={query}
         onQuery={(q) => {
           setQuery(q)
@@ -216,12 +218,12 @@ export default function App({ site }: { site: Site }) {
               current={player.current}
               audioPlaying={player.playing}
               onVideoPlay={pauseAudio}
-              wip={status.kind === 'ready' ? wip : null}
+              wip={status.kind === 'ready' && profile.wip ? wip : null}
               request={videoRequest}
             />
           </div>
         )}
-        {tab === 'setlists' && (
+        {tab === 'setlists' && profile.setlists && (
           <div className="notice">
             <p>No content yet</p>
           </div>
@@ -238,7 +240,7 @@ export default function App({ site }: { site: Site }) {
               onPlay={player.playIndex}
               focusIndex={focusIndex}
               trackUrl={trackUrl}
-              onDownload={(item) => void download(item)}
+              onDownload={profile.downloads === 'none' ? null : (item) => void download(item)}
               variant={variant}
               vocalsOn={vocalsOn}
               onToggleVocals={toggleVocals}
@@ -253,9 +255,9 @@ export default function App({ site }: { site: Site }) {
           <div className="notice">
             <Mark className="notice-mark" />
             <p>
-              {status.kind === 'nolink' && 'This page needs a share link.'}
+              {status.kind === 'nolink' && profile.text.noLink}
               {status.kind === 'loading' && 'Loading…'}
-              {status.kind === 'error' && (status.badLink ? 'This link doesn’t open a library.' : 'Couldn’t load the library.')}
+              {status.kind === 'error' && (status.badLink ? profile.text.badLink : 'Couldn’t load the library.')}
               {status.kind === 'ready' && 'No tracks.'}
             </p>
           </div>

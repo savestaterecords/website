@@ -7,6 +7,15 @@ import { Library, NoLibraryError } from './lib/library'
 // already trusted to serve the decrypting code. Old #<secret> links still work.
 // A second path segment points at one track: /<secret>/<trackId>.
 export const site: Site = {
+  profile: {
+    wip: true,
+    setlists: true,
+    downloads: 'original',
+    text: {
+      noLink: 'This page needs a share link.',
+      badLink: 'This link doesn’t open a library.',
+    },
+  },
   read() {
     const segs = window.location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
     const key = segs[0] ?? decodeURIComponent(window.location.hash.replace(/^#/, ''))

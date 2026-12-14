@@ -36,6 +36,8 @@ interface Props {
   onTab: (tab: Tab) => void;
   query: string;
   onQuery: (query: string) => void;
+  /** whether the Setlists tab shows */
+  setlists: boolean;
 }
 
 export default function Toolbar({
@@ -46,6 +48,7 @@ export default function Toolbar({
   onTab,
   query,
   onQuery,
+  setlists,
 }: Props) {
   const {
     current,
@@ -202,7 +205,7 @@ export default function Toolbar({
         />
       </label>
       <nav className="tabs" role="tablist" aria-label="View">
-        {TABS.map(({ id, label, Icon }) => (
+        {TABS.filter(({ id }) => setlists || id !== "setlists").map(({ id, label, Icon }) => (
           <button
             key={id}
             role="tab"

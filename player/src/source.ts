@@ -1,4 +1,5 @@
 import type { Manifest, ObjRef } from './lib/types'
+import type { Profile } from './profile'
 
 /** An object's bytes, plus an object URL for them. */
 export interface Decoded {
@@ -17,6 +18,8 @@ export interface Source {
 
 /** What a site plugs into the engine: how its addresses work and how a library opens. */
 export interface Site {
+  /** What this site shows and allows. */
+  profile: Profile
   /** Reads the address bar: what to open (null shows the no-link state) and which track it points at. */
   read(): { open: string | null; trackId: string | null }
   open(what: string): Promise<{ source: Source; manifest: Manifest }>
