@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Library, NoLibraryError } from './lib/library'
+import type { Site, Source } from './source'
 import { toQueue, type Manifest, type QueueItem, type Track } from './lib/types'
 import { buildId3, downloadName } from './lib/id3'
 import { demoName, parseTitle } from './lib/title'
@@ -13,23 +13,15 @@ import { usePlayer } from './usePlayer'
 import Toolbar from './components/Toolbar'
 import AlbumGrid from './components/AlbumGrid'
 import Mark from './components/Mark'
-import { readLocation, trackIds } from './lib/trackId'
+import { trackIds } from './lib/trackId'
 
 type Status = { kind: 'nolink' } | { kind: 'loading' } | { kind: 'error'; badLink: boolean } | { kind: 'ready' }
 
-// Share links carry the secret as the path (demo.savestate.fm/<secret>) because
-// "#" links can't be sent in Instagram DMs. Unlike a #fragment, the path is
-// sent to the host (Cloudflare Pages), so the host can see the secret; it was
-// already trusted to serve the decrypting code. Old #<secret> links still work.
-// A second path segment points at one track: /<secret>/<trackId>.
-function readKey(): string {
-  return readLocation().key
-}
-
-export default function App() {
-  const [key, setKey] = useState(readKey)
-  const [status, setStatus] = useState<Status>(() => (readKey() ? { kind: 'loading' } : { kind: 'nolink' }))
-  const [library, setLibrary] = useState<Library | null>(null)
+export default function App({ site }: { site: Site }) {
+  // what the address opens (demo: the library secret); the site decides how addresses work
+  const [key, setKey] = useState(() => site.read().open)
+  const [status, setStatus] = useState<Status>(() => (key ? { kind: 'loading' } : { kind: 'nolink' }))
+  const [library, setLibrary] = useState<Source | null>(null)
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [artUrls, setArtUrls] = useState<Map<string, string>>(new Map())
   const [downloading, setDownloading] = useState<Set<string>>(new Set())
@@ -59,27 +51,28 @@ export default function App() {
   }, [tab])
 
   useEffect(() => {
-    const onNav = () => setKey(readKey())
+    const onNav = () => setKey(site.read().open)
     window.addEventListener('hashchange', onNav)
     window.addEventListener('popstate', onNav)
     return () => {
       window.removeEventListener('hashchange', onNav)
       window.removeEventListener('popstate', onNav)
     }
-  }, [])
+  }, [site])
 
   useEffect(() => {
     if (!key) return
     let cancelled = false
-    Library.open(key)
-      .then(async ({ library, manifest }: { library: Library; manifest: Manifest }) => {
+    site
+      .open(key)
+      .then(async ({ source: library, manifest }: { source: Source; manifest: Manifest }) => {
         const q = toQueue(manifest)
         const idMap = await trackIds(q.map((it) => it.track.path))
         return { library, manifest, q, idMap }
       })
       .then(({ library, manifest, q, idMap }) => {
         if (cancelled) return
-        const wanted = readLocation().trackId
+        const wanted = site.read().trackId
         const focus = wanted ? q.findIndex((it) => idMap.get(it.track.path) === wanted) : -1
         setLibrary(library)
         setQueue(q)
@@ -100,13 +93,12 @@ export default function App() {
       })
       .catch((e: unknown) => {
         if (cancelled) return
-        const badLink = e instanceof NoLibraryError || (e instanceof Error && /key|decrypt|operation/i.test(e.message + e.name))
-        setStatus({ kind: 'error', badLink })
+        setStatus({ kind: 'error', badLink: site.badLink(e) })
       })
     return () => {
       cancelled = true
     }
-  }, [key])
+  }, [key, site])
 
   // Tracks with a vocal version play without vocals by default; this holds the ones switched on.
   const [vocalsOn, setVocalsOn] = useState<Set<string>>(new Set())
@@ -139,11 +131,11 @@ export default function App() {
   const currentPath = player.current?.track.path
   useEffect(() => {
     const id = currentPath && ids.get(currentPath)
-    if (key && id) window.history.replaceState(null, '', `/${encodeURIComponent(key)}/${id}`)
-  }, [currentPath, ids, key])
+    if (key && id) window.history.replaceState(null, '', site.trackPath(key, id))
+  }, [currentPath, ids, key, site])
 
   function trackUrl(item: QueueItem): string {
-    return `${window.location.origin}/${encodeURIComponent(key)}/${ids.get(item.track.path) ?? ''}`
+    return `${window.location.origin}${site.trackPath(key ?? '', ids.get(item.track.path) ?? '')}`
   }
 
   useEffect(() => {

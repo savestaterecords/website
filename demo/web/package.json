@@ -12,12 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/amiri": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
-    "@fontsource/instrument-serif": "^5.3.0",
-    "@fontsource/inter": "^5.3.0",
-    "@fontsource/kaisei-harunoumi": "^5.3.2",
-    "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "@savestate/player": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

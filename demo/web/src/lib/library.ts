@@ -9,7 +9,7 @@ import {
   parseHeader,
   type Bytes,
 } from './crypto'
-import type { Manifest, ObjRef } from './types'
+import type { Decoded, Manifest, ObjRef, Source } from '@savestate/player'
 
 const DATA_URL = String(import.meta.env.VITE_DATA_URL ?? '/__data').replace(/\/$/, '')
 
@@ -71,12 +71,8 @@ async function setUpStreamWorker(): Promise<ServiceWorker | null> {
   }
 }
 
-interface Decoded {
-  bytes: Bytes
-  url: string
-}
-
-export class Library {
+/** The encrypted library: objects are decrypted in the page, or streamed through the service worker. */
+export class Library implements Source {
   private audio = new Map<string, Promise<Decoded>>()
   private art = new Map<string, Promise<Decoded>>()
   private secret: CryptoKey

@@ -1,0 +1,8 @@
+{
+  "name": "savestate",
+  "private": true,
+  "workspaces": [
+    "player",
+    "demo/web"
+  ]
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Library } from './lib/library'
+import type { Source } from './source'
 import { playWindow, type QueueItem, type Track } from './lib/types'
 import { demoName, parseTitle } from './lib/title'
 
@@ -82,7 +82,7 @@ export interface Player {
  * when it changes for the current track, playback switches over at the same spot.
  */
 export function usePlayer(
-  library: Library | null,
+  library: Source | null,
   queue: QueueItem[],
   artUrls: Map<string, string>,
   variant: (t: Track) => Track,
